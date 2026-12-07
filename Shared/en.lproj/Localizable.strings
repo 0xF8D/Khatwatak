@@ -633,7 +633,7 @@
 "المطلوب" = "Required";
 "حمّل التحديث" = "Download update";
 "ثبّته فوق القديم، وبياناتك ما تروح" = "Install it over the old one, your data stays";
-"الموقع مقفل، فالتحديث بالخلفية ممكن يوقف. فعله من الإعدادات > خطوتك > الموقع." = "Location is off, so background updates may stop. Turn it on in Settings > Khatwatak > Location.";
+"ما نقدر نقرأ سجلك من «الصحة» الحين (شايفين آخر ٧ أيام بس).\nافتح تطبيق الصحة ← صورتك فوق ← التطبيقات ← خطوتك ← شغل «الكل»." = "We can't read your Health history right now (showing the last 7 days only).\nOpen the Health app ← your photo ← Apps ← Khatwatak ← turn on \"All\".";
 "فعل «الأنشطة المباشرة» من الإعدادات > خطوتك عشان تطلع خطواتك على شاشة القفل." = "Turn on «Live Activities» in Settings > Khatwatak to show your steps on the lock screen.";
 "ما قدرت أشغل العرض على شاشة القفل: %1$@" = "Couldn't start the lock screen display: %1$@";
 "خطواتك اليوم وهدفك ومستواك" = "Your steps today, goal and level";

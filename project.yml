@@ -54,14 +54,12 @@ targets:
             CFBundleURLSchemes:
               - darbak
         UIBackgroundModes:
-          - location
           - fetch
         BGTaskSchedulerPermittedIdentifiers:
           - com.f8d.steps.refresh
         NSHealthShareUsageDescription: "خطوتك يقرأ خطواتك ومسافتك وسعراتك والطوابق من الصحة (الجوال والساعة) عشان يحسب مستواك وتحدياتك ودروعك. لو دخلت قروب، ينرسل له مجموع خطواتك اليومي بس."
         NSHealthUpdateUsageDescription: "خطوتك ما يكتب ولا يعدل أي شي في الصحة، يقرأ بس خطواتك ومسافتك وسعراتك والطوابق عشان يحسب مستواك وتحدياتك."
         NSMotionUsageDescription: "خطوتك يستخدم عداد خطوات الجوال عشان يحدث خطواتك مباشرة وأنت تمشي."
-        NSLocationWhenInUseUsageDescription: "وضع المشي يستخدم الموقع عشان يتابع مشيتك وأنت قافل الشاشة ويعرض خطواتك مباشرة على شاشة القفل. ما نحفظ موقعك ولا نرسله لأحد."
     entitlements:
       path: Config/Darbak.entitlements
       properties:

@@ -1,27 +1,23 @@
 // خطوتك — © 0xF8D
 //
 // وضع المشي: زر تشغيل/إيقاف.
-// - يبقي التطبيق شغال بالخلفية عن طريق الموقع (بدقة منخفضة)، فعداد الجوال يكمل يرسل الخطوات
-// - يعرض الخطوات مباشرة على شاشة القفل والجزيرة (Live Activity)
+// - يعرض الخطوات على شاشة القفل والجزيرة (Live Activity)، وتتحدث كل ما وصلتنا خطوات جديدة
 
 import Foundation
-import CoreLocation
 import ActivityKit
 
-final class WalkMode: NSObject, ObservableObject, CLLocationManagerDelegate {
+final class WalkMode: NSObject, ObservableObject {
     static let shared = WalkMode()
 
     @Published private(set) var isOn = false
     @Published private(set) var message: String?
 
-    private let location = CLLocationManager()
     private var activity: Activity<WalkActivityAttributes>?
     private var lastPush = Date.distantPast
     private var lastState: WalkActivityAttributes.ContentState?
 
     override init() {
         super.init()
-        location.delegate = self
         // أي نشاط باقي من تشغيل سابق نقفله
         for a in Activity<WalkActivityAttributes>.activities {
             Task { await a.end(nil, dismissalPolicy: .immediate) }
@@ -35,21 +31,11 @@ final class WalkMode: NSObject, ObservableObject, CLLocationManagerDelegate {
     func start() {
         isOn = true
         message = nil
-        switch location.authorizationStatus {
-        case .notDetermined:
-            location.requestWhenInUseAuthorization()
-        case .denied, .restricted:
-            message = L("الموقع مقفل، فالتحديث بالخلفية ممكن يوقف. فعله من الإعدادات > خطوتك > الموقع.")
-        default:
-            beginLocation()
-        }
         startActivity()
     }
 
     func stop() {
         isOn = false
-        location.stopUpdatingLocation()
-        location.allowsBackgroundLocationUpdates = false
         if let activity {
             let endState = lastState
             Task {
@@ -74,33 +60,6 @@ final class WalkMode: NSObject, ObservableObject, CLLocationManagerDelegate {
         lastState = state
         Task { await activity.update(ActivityContent(state: state, staleDate: nil)) }
     }
-
-    // MARK: - Location
-
-    private func beginLocation() {
-        guard isOn else { return }
-        let s = location.authorizationStatus
-        guard s == .authorizedWhenInUse || s == .authorizedAlways else { return }
-        location.desiredAccuracy = kCLLocationAccuracyHundredMeters
-        location.distanceFilter = 200
-        location.activityType = .fitness
-        location.pausesLocationUpdatesAutomatically = false
-        location.allowsBackgroundLocationUpdates = true
-        location.showsBackgroundLocationIndicator = true
-        location.startUpdatingLocation()
-    }
-
-    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        let s = manager.authorizationStatus
-        if s == .denied || s == .restricted, isOn {
-            message = L("الموقع مقفل، فالتحديث بالخلفية ممكن يوقف. فعله من الإعدادات > خطوتك > الموقع.")
-        }
-        beginLocation()
-    }
-
-    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {}
-
-    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
 
     // MARK: - Live Activity
 

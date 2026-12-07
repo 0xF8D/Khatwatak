@@ -1,5 +1,4 @@
 "CFBundleDisplayName" = "Khatwatak";
 "NSHealthShareUsageDescription" = "Khatwatak reads your steps, distance, calories and floors from Health (phone and watch) to calculate your level, challenges and badges. If you join a group, only your daily step totals are shared with it.";
 "NSMotionUsageDescription" = "Khatwatak uses the phone's pedometer to update your steps live while you walk.";
-"NSLocationWhenInUseUsageDescription" = "Walk Mode uses location to follow your walk while the screen is locked and show your steps live on the lock screen. We never store or send your location.";
 "NSHealthUpdateUsageDescription" = "Khatwatak never writes or changes anything in Health. It only reads your steps, distance, calories and floors to calculate your level and challenges.";
