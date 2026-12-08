@@ -2,3 +2,4 @@
 "NSHealthShareUsageDescription" = "Khatwatak reads your steps, distance, calories and floors from Health (phone and watch) to calculate your level, challenges and badges. If you join a group, only your daily step totals are shared with it.";
 "NSMotionUsageDescription" = "Khatwatak uses the phone's pedometer to update your steps live while you walk.";
 "NSHealthUpdateUsageDescription" = "Khatwatak never writes or changes anything in Health. It only reads your steps, distance, calories and floors to calculate your level and challenges.";
+"NSLocationWhenInUseUsageDescription" = "Khatwatak uses your location only while a Map Walk is running, to draw your route on the map and measure distance and pace, even when the screen is locked. Your route is saved on your phone only and never sent anywhere.";

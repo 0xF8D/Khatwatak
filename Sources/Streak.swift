@@ -101,6 +101,7 @@ final class StreakStore: ObservableObject {
         if (steps[today] ?? 0) >= goal { n += 1 }
 
         real = n
+        StreakSnapshot(days: DemoMode.on ? DemoMode.streak : n, reachedToday: (steps[today] ?? 0) >= goal, day: today).save()
         if DemoMode.on {
             if current != DemoMode.streak { current = DemoMode.streak }
             sendIfNeeded()

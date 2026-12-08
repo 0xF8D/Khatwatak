@@ -35,6 +35,8 @@ struct HomeView: View {
 
                     nextTierLine(steps: steps, goal: goal)
 
+                    WalkMapButton()
+
                     HStack(spacing: 12) {
                         StatBox(icon: "location.north.line.fill", value: Fmt.dec(health.todayDistanceKm),
                                 unit: L("كم"), color: Palette.cyan)

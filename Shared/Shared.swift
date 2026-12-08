@@ -3,6 +3,7 @@
 
 import SwiftUI
 import ActivityKit
+import WidgetKit
 
 // MARK: - الألوان
 
@@ -254,6 +255,35 @@ enum SharedStore {
     static let appGroup = "group.com.f8d.steps"
     static let snapshotKey = "stepsSnapshot2"
     static var defaults: UserDefaults { UserDefaults(suiteName: appGroup) ?? .standard }
+}
+
+/// السلسلة للويدجت (شاشة القفل)
+struct StreakSnapshot: Codable, Equatable {
+    var days: Int
+    var reachedToday: Bool
+    var day: Date
+
+    static let key = "streakSnapshot"
+
+    static func load() -> StreakSnapshot? {
+        guard let data = SharedStore.defaults.data(forKey: key) else { return nil }
+        return try? JSONDecoder().decode(StreakSnapshot.self, from: data)
+    }
+
+    func save() {
+        guard StreakSnapshot.load() != self, let data = try? JSONEncoder().encode(self) else { return }
+        SharedStore.defaults.set(data, forKey: StreakSnapshot.key)
+        WidgetCenter.shared.reloadTimelines(ofKind: "DarbakStreak")
+    }
+
+    /// السلسلة لليوم المطلوب: لو اليوم جديد ولسى ما وصلت، تبقى سلسلة أمس؛ لو فاتك يوم أكثر، صفر
+    func days(at date: Date) -> Int {
+        let cal = AppCalendar.local
+        let today = cal.startOfDay(for: date)
+        if today == day { return days }
+        let gap = cal.dateComponents([.day], from: day, to: today).day ?? 99
+        return gap == 1 && reachedToday ? days : 0
+    }
 }
 
 struct StepsSnapshot: Codable {

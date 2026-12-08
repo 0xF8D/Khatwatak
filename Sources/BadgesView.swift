@@ -56,6 +56,8 @@ struct BadgesView: View {
 
                     bestDayCard
 
+                    AchievementsCard(steps: health.steps, goal: settings.goal)
+
                     xpRules
                 }
                 .padding(.horizontal, 18)

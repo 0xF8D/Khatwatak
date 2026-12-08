@@ -11,6 +11,7 @@ struct DarbakWidgets: WidgetBundle {
     var body: some Widget {
         StepsWidget()
         GroupWidget()
+        StreakWidget()
         WalkLiveActivity()
     }
 }
