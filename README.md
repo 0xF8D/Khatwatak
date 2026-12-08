@@ -6,9 +6,9 @@
 
 عداد خطوات: مستويات وتحديات وتنافس مع أخوياك في القروب
 
-[![Download](https://img.shields.io/badge/Download-Khatwatak.ipa-22E1FF?style=for-the-badge)](https://github.com/0xF8D/Khatwatak/releases/download/latest/Khatwatak.ipa)
+<a href="https://apps.apple.com/app/id6843094908"><img src="https://img.shields.io/badge/App_Store-حمّله_الحين-22E1FF?style=for-the-badge&logo=apple&logoColor=white" alt="Download on the App Store"></a>
 
-iOS 16.2+ · iPhone & iPad · by **0xF8D** · **Voidenns** · Saudi Made
+iOS 16.2+ · iPhone · by **0xF8D** · **Voidenns** · Saudi Made
 
 </div>
 
@@ -42,18 +42,14 @@ iOS 16.2+ · iPhone & iPad · by **0xF8D** · **Voidenns** · Saudi Made
 - **ثيمات 🎨**: نيون للكل، وليلي وذهبي وياقوتي وزمردي لمشتركين بلس
 - **السعرات** (بلس): حاسبة وسجل يومي
 - **مويتي**: سجل شرب المويه بالمل، ويتصفر كل يوم
+- **الإشعارات الفورية 🔔**: «قم امشِ»، «تعداك»، طلبات الدخول، حتى والتطبيق مقفل
+- **شارة الرواد 🤍**: بطاقة لأول ٥٠ شخص حمّلوا خطوتك
+- **أوسمة الإنجازات 🏅** و**ويدجت السلسلة 🔥** لشاشة القفل، و**سيري**: «كم مشيت اليوم في خطوتك»
+- **أيقونة التطبيق تتبع الثيم 🎨**
 
-## التثبيت
+## التحميل
 
-1. حمّل [Khatwatak.ipa](https://github.com/0xF8D/Khatwatak/releases/download/latest/Khatwatak.ipa)
-2. ثبته بأي برنامج تثبيت (AltStore أو Sideloadly)
-3. اسمح للتطبيق يقرأ من «صحتي»
-
-مصدر AltStore:
-
-```
-https://raw.githubusercontent.com/0xF8D/Khatwatak/main/apps.json
-```
+حمّله من [App Store](https://apps.apple.com/app/id6843094908)، واسمح له يقرأ من «صحتي».
 
 ## الخصوصية
 
@@ -80,15 +76,15 @@ https://raw.githubusercontent.com/0xF8D/Khatwatak/main/apps.json
 
 ## البناء
 
-SwiftUI + XcodeGen، ويتبنى تلقائي على GitHub Actions مع كل تحديث على `main`. القروبات تشتغل على Supabase (`supabase/schema.sql` ثم `admin.sql` ثم `account.sql` ثم `groups.sql` ثم `plus.sql` ثم `v5.sql` ثم `v6.sql` ثم `v7.sql` ثم `v8.sql`).
+SwiftUI + XcodeGen، ويتبنى تلقائي على GitHub Actions مع كل تحديث على `main`. القروبات تشتغل على Supabase (`supabase/schema.sql` ثم `admin.sql` ثم `account.sql` ثم `groups.sql` ثم `plus.sql` ثم `v5.sql` ثم `v6.sql` ثم `v7.sql` ثم `v8.sql` ثم `v9.sql`)، والإشعارات وحماية بلس على Edge Functions (`supabase/functions`).
 
 ---
 
 ## English
 
-**Khatwatak** is a step counter for iPhone & iPad with levels, weekly and monthly challenges, and groups (join with an 8-character code, live leaderboard, group challenges on steps, floors, distance or goal days, public or private groups with join requests). Steps come from Apple Health (iPhone + Apple Watch). Only your name, level and daily totals are shared, and only with your groups.
+**Khatwatak** is a step counter for iPhone with levels, weekly and monthly challenges, and groups (join with an 8-character code, live leaderboard, group challenges on steps, floors, distance or goal days, public or private groups with join requests). Steps come from Apple Health (iPhone + Apple Watch). Only your name, level and daily totals are shared, and only with your groups.
 
-[Download the latest IPA](https://github.com/0xF8D/Khatwatak/releases/download/latest/Khatwatak.ipa) and sideload it with AltStore or Sideloadly.
+[Download on the App Store](https://apps.apple.com/app/id6843094908).
 
 ---
 
