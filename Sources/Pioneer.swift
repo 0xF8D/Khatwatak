@@ -63,6 +63,7 @@ struct PioneerCard: View {
                 .offset(x: width * 0.82, y: h * 0.27)
         }
         .frame(width: width, height: h)
+        .environment(\.layoutDirection, .leftToRight)
         .shadow(color: .black.opacity(0.5), radius: 18, y: 10)
     }
 }
