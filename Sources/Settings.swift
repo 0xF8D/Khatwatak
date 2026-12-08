@@ -187,6 +187,19 @@ struct SettingsView: View {
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
                     .foregroundStyle(Palette.orange)
             }
+            Toggle(isOn: Binding(get: { friends.hideSeen }, set: { friends.setHideSeen($0) })) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(L("👻 إخفاء ظهوري"))
+                        .font(.system(size: 15, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+                    Text(L("اللي معك في القروب ما يشوفون «آخر تحديث» ولا إنك متصل الحين"))
+                        .font(.system(size: 12, design: .rounded))
+                        .foregroundStyle(Palette.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .tint(Palette.cyan)
+            .padding(.top, 4)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)

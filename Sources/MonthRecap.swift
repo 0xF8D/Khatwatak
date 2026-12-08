@@ -126,7 +126,7 @@ struct MonthRecapCard: View {
                 .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
 
                 HStack(spacing: 10) {
-                    Image("AppLogo")
+                    Image(AppTheme.active.logoName)
                         .resizable()
                         .frame(width: 36, height: 36)
                         .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))

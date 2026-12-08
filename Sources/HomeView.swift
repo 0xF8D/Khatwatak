@@ -61,10 +61,6 @@ struct HomeView: View {
                         hint(L("ما جتني خطوات. افتح تطبيق الصحة ← صورتك فوق ← التطبيقات ← خطوتك ← شغل «الكل»."))
                     }
 
-                    Text("© 0xF8D")
-                        .font(.system(size: 11, weight: .semibold, design: .rounded))
-                        .foregroundStyle(Palette.text3)
-                        .padding(.top, 4)
                 }
                 .padding(.horizontal, 18)
                 .screenWidth()

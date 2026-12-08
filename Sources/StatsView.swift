@@ -223,7 +223,7 @@ struct StatsView: View {
                 stat(L("أفضل يوم"), Fmt.num(best?.steps ?? 0), best.map { Fmt.dayMonth($0.date) } ?? "-", Palette.violet)
                 stat(L("أيام قفلت الهدف"), Fmt.num(goalDays), L("من %1$@ يوم", "\(Fmt.num(past.count))"), Palette.pink)
                 stat(L("مستواك"), Fmt.num(health.progress.level.level), health.progress.level.rank.title, Palette.gold)
-                stat(L("سلسلتك"), "🔥\(Fmt.num(StreakStore.shared.current))", L("يوم ورا بعض"), Palette.orange)
+                stat(L("سلسلتك"), "🔥\(Fmt.num(StreakStore.shared.current))", Fmt.streakUnit(StreakStore.shared.current), Palette.orange)
             }
         }
     }

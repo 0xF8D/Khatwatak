@@ -27,6 +27,7 @@ final class ThemeStore: ObservableObject {
         withAnimation(.easeInOut(duration: 0.3)) { current = t }
         WidgetCenter.shared.reloadAllTimelines()
         Haptics.tap()
+        AppIconSwitcher.apply()
     }
 
     func plusChanged() {
@@ -53,8 +54,52 @@ final class ThemeStore: ObservableObject {
     }
 }
 
+extension AppTheme {
+    /// أيقونة التطبيق لهذا الثيم (nil = الأساسية)
+    var iconName: String? {
+        switch self {
+        case .neon: return nil
+        case .night: return "AppIcon-Night"
+        case .gold: return "AppIcon-Gold"
+        case .ruby: return "AppIcon-Ruby"
+        case .emerald: return "AppIcon-Emerald"
+        }
+    }
+
+    /// اللوقو داخل التطبيق (بطاقات المشاركة)
+    var logoName: String {
+        switch self {
+        case .neon: return "AppLogo"
+        case .night: return "AppLogo-Night"
+        case .gold: return "AppLogo-Gold"
+        case .ruby: return "AppLogo-Ruby"
+        case .emerald: return "AppLogo-Emerald"
+        }
+    }
+}
+
+/// أيقونة التطبيق تتبع الثيم (أو الأيقونة الأصلية لو طفّاها)
+enum AppIconSwitcher {
+    static var followsTheme: Bool {
+        get { UserDefaults.standard.object(forKey: "iconFollowsTheme") as? Bool ?? true }
+        set {
+            UserDefaults.standard.set(newValue, forKey: "iconFollowsTheme")
+            apply()
+        }
+    }
+
+    static func apply() {
+        let app = UIApplication.shared
+        guard app.supportsAlternateIcons else { return }
+        let want = followsTheme ? ThemeStore.shared.current.iconName : nil
+        guard app.alternateIconName != want else { return }
+        app.setAlternateIconName(want) { _ in }
+    }
+}
+
 /// بطاقة الثيمات في الإعدادات
 struct ThemePicker: View {
+    @State private var iconFollows = AppIconSwitcher.followsTheme
     @ObservedObject private var theme = ThemeStore.shared
     @ObservedObject private var plus = PlusStore.shared
     @ObservedObject private var community = CommunityStore.shared
@@ -121,6 +166,21 @@ struct ThemePicker: View {
                     .buttonStyle(.plain)
                 }
             }
+            Toggle(isOn: Binding(get: { iconFollows }, set: { v in
+                iconFollows = v
+                AppIconSwitcher.followsTheme = v
+            })) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L("أيقونة التطبيق تتبع الثيم"))
+                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+                    Text(L("طفّها عشان ترجع الأيقونة الأصلية"))
+                        .font(.system(size: 11, design: .rounded))
+                        .foregroundStyle(Palette.text2)
+                }
+            }
+            .tint(Palette.cyan)
+            .padding(.top, 2)
         }
         .padding(16)
         .glassCard()

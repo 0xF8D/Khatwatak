@@ -134,14 +134,12 @@ struct StepRing: View {
             .frame(height: size * 0.2)
             .animation(.spring(response: 0.6, dampingFraction: 0.6), value: tier?.steps)
 
-            Text(Fmt.num(steps))
+            TickingSteps(target: steps)
                 .font(.system(size: size * 0.19, weight: .heavy, design: .rounded))
                 .foregroundStyle(LinearGradient(colors: [.white, Palette.cyan.opacity(0.7)], startPoint: .top, endPoint: .bottom))
                 .shadow(color: Palette.blue.opacity(0.6), radius: 12)
                 .minimumScaleFactor(0.5)
                 .lineLimit(1)
-                .contentTransition(.numericText())
-                .animation(.spring(response: 0.35, dampingFraction: 0.85), value: steps)
 
             Text(L("من %1$@ خطوة", "\(Fmt.num(goal))"))
                 .font(.system(size: size * 0.048, weight: .semibold, design: .rounded))
@@ -149,6 +147,44 @@ struct StepRing: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 5)
                 .background(Color.white.opacity(0.07), in: Capsule())
+        }
+    }
+}
+
+/// العداد يزيد خطوة خطوة: الآيفون يرسل الخطوات دفعات (+٣، +٥)، فنعدّها قدامك
+/// واحد واحد لين نوصل الرقم الصحيح. شكل بس، الرقم الحقيقي ما يتغير.
+struct TickingSteps: View {
+    let target: Int
+    @State private var shown: Int?
+    @State private var job: Task<Void, Never>?
+
+    var body: some View {
+        Text(Fmt.num(shown ?? target))
+            .contentTransition(.numericText())
+            .onAppear { shown = target }
+            .onChange(of: target) { new in tick(to: new) }
+            .onDisappear { job?.cancel() }
+    }
+
+    private func tick(to new: Int) {
+        job?.cancel()
+        let from = shown ?? new
+        let diff = new - from
+        // نزول أو قفزة كبيرة (فتحت التطبيق بعد مشي): نروح له مباشرة
+        guard diff > 0, diff <= 80 else {
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { shown = new }
+            return
+        }
+        // كل الدفعة تخلص في ~٢ ثانية بالكثير، وبين ٠.٠٤ و٠.٣ ثانية لكل خطوة
+        let step = min(0.3, max(0.04, 2.0 / Double(diff)))
+        job = Task { @MainActor in
+            var v = from
+            while v < new {
+                try? await Task.sleep(nanoseconds: UInt64(step * 1_000_000_000))
+                if Task.isCancelled { return }
+                v += 1
+                withAnimation(.easeOut(duration: min(step, 0.2))) { shown = v }
+            }
         }
     }
 }

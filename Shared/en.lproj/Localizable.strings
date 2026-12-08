@@ -704,3 +704,10 @@
 "%1$@ · حمّل، باقي يوصل هدفه" = "%1$@ · installed, hasn't hit their goal yet";
 "باقي واحد" = "One more spot";
 "٣ من أخوياك حمّلوا خطوتك بكودك ووصلوا هدفهم. اختار ثيم واحد، ويصير لك للأبد." = "3 of your friends installed Khatwatak with your code and hit their goal. Pick one theme, it's yours forever.";
+
+/* 6.0 */
+"👻 إخفاء ظهوري" = "👻 Hide my activity";
+"اللي معك في القروب ما يشوفون «آخر تحديث» ولا إنك متصل الحين" = "Group members won't see your last update or that you're online";
+"تقدر تغيّره بعدين من الإعدادات" = "You can change it later in Settings";
+"أيقونة التطبيق تتبع الثيم" = "App icon follows theme";
+"طفّها عشان ترجع الأيقونة الأصلية" = "Turn off to use the original icon";

@@ -94,6 +94,8 @@ struct GroupMember: Codable, Identifiable, Equatable {
     var plus: Bool? = nil
     var role: String? = nil
     var streak: Int? = nil
+    /// مفعّل «إخفاء ظهوري»
+    var hidden: Bool? = nil
 
     var updatedAt: Date { Date(timeIntervalSince1970: updated) }
     var isPlus: Bool { plus ?? false }
@@ -218,6 +220,27 @@ final class FriendStore: ObservableObject {
     @Published var consented: Bool {
         didSet { d.set(consented, forKey: "shareConsent") }
     }
+    /// إخفاء ظهوري: اللي معك ما يشوفون «آخر تحديث» ولا «متصل»
+    @Published private(set) var hideSeen: Bool = UserDefaults.standard.bool(forKey: "hideSeen")
+
+    func setHideSeen(_ on: Bool) {
+        hideSeen = on
+        d.set(on, forKey: "hideSeen")
+        d.set(true, forKey: "hideSeenDirty")
+        pushHideSeen()
+    }
+
+    /// يرسل الإعداد للسيرفر (ويعيد المحاولة مع المزامنة لو فشل)
+    func pushHideSeen() {
+        guard d.bool(forKey: "hideSeenDirty"), Cloud.isConfigured, consented, hasName else { return }
+        let on = hideSeen
+        Task {
+            do {
+                _ = try await Cloud.call("darbak_set_hidden", auth().merging(["p_on": on]) { _, n in n })
+                await MainActor.run { if self.hideSeen == on { self.d.set(false, forKey: "hideSeenDirty") } }
+            } catch {}
+        }
+    }
     private var timer: Timer?
     private var syncing = false
     private var dirty = true
@@ -331,6 +354,7 @@ final class FriendStore: ObservableObject {
                 await MainActor.run {
                     self.lastPush = Date()
                     self.dirty = false
+                    self.pushHideSeen()
                 }
             }
             try await refreshGroups()

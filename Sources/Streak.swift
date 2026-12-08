@@ -161,7 +161,7 @@ final class StreakStore: ObservableObject {
         if UIApplication.shared.applicationState == .active {
             HealthStore.shared.celebrateStreak(m)
         } else {
-            FriendStore.notify(L("🔥 %1$@ يوم ورا بعض!", "\(Fmt.num(m))"),
+            FriendStore.notify("🔥 " + Fmt.streakDays(m) + "!",
                                L("سلسلتك مولعة. كمّل ولا توقف 💪"),
                                id: "streak-\(m)-\(Self.key(Date()))")
         }
@@ -268,7 +268,7 @@ struct StreakSheet: View {
                     Text("🔥")
                         .font(.system(size: 64))
                         .padding(.top, 26)
-                    Text(L("%1$@ يوم ورا بعض", "\(Fmt.num(streak.current))"))
+                    Text(Fmt.streakDays(streak.current))
                         .font(.system(size: 26, weight: .heavy, design: .rounded))
                         .foregroundStyle(.white)
                     Text(reachedToday ? L("وصلت هدفك اليوم ✓ السلسلة محسوبة") :

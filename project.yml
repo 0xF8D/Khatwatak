@@ -27,6 +27,8 @@ targets:
         PRODUCT_MODULE_NAME: Darbak
         PRODUCT_BUNDLE_IDENTIFIER: com.f8d.steps
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-Night AppIcon-Gold AppIcon-Ruby AppIcon-Emerald"
+        ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
     info:
       path: Config/Info.plist
       properties:

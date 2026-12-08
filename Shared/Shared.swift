@@ -148,6 +148,30 @@ enum Fmt {
         int0.string(from: NSNumber(value: n)) ?? "\(n)"
     }
 
+    /// «يوم واحد» / «يومين ورا بعض» / «٣ أيام ورا بعض» / «١١ يوم ورا بعض»
+    static func streakDays(_ n: Int) -> String {
+        if !AppLang.isArabic { return n == 1 ? "1 day" : "\(num(n)) days in a row" }
+        switch n {
+        case 1: return "يوم واحد"
+        case 2: return "يومين ورا بعض"
+        default:
+            let r = n % 100
+            return (n >= 3 && r >= 3 && r <= 10) ? "\(num(n)) أيام ورا بعض" : "\(num(n)) يوم ورا بعض"
+        }
+    }
+
+    /// الكلمة بدون الرقم (للبطاقات اللي الرقم فيها منفصل)
+    static func streakUnit(_ n: Int) -> String {
+        if !AppLang.isArabic { return n == 1 ? "day" : "days in a row" }
+        switch n {
+        case 1: return "يوم"
+        case 2: return "يومين"
+        default:
+            let r = n % 100
+            return (n >= 3 && r >= 3 && r <= 10) ? "أيام ورا بعض" : "يوم ورا بعض"
+        }
+    }
+
     static func num(_ x: Double) -> String {
         int0.string(from: NSNumber(value: x.rounded())) ?? "\(Int(x.rounded()))"
     }

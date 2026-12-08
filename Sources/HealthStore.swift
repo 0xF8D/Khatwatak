@@ -63,7 +63,7 @@ struct CelebrationEvent: Identifiable, Equatable {
     }
 
     static func streak(_ days: Int) -> CelebrationEvent {
-        CelebrationEvent(title: L("%1$@ يوم ورا بعض! 🔥", "\(Fmt.num(days))"), subtitle: L("سلسلتك مولعة، كمّل ولا توقف"),
+        CelebrationEvent(title: Fmt.streakDays(days) + "! 🔥", subtitle: L("سلسلتك مولعة، كمّل ولا توقف"),
                          colors: [Palette.orange, Palette.pink], label: "", symbol: "flame.fill")
     }
 
