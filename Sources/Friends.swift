@@ -357,6 +357,7 @@ final class FriendStore: ObservableObject {
                     self.lastPush = Date()
                     self.dirty = false
                     self.pushHideSeen()
+                    PushManager.shared.sendIfNeeded()
                 }
             }
             try await refreshGroups()

@@ -165,7 +165,7 @@ final class CommunityStore: ObservableObject {
             self.d.set(self.invited, forKey: "invitedCount")
             // أحد استعمل كودك: إشعار (أول مرة نحفظ العدد بدون إشعار)
             if let seen = self.d.object(forKey: "seenPendingInvites") as? Int {
-                if self.pendingInvites > seen {
+                if self.pendingInvites > seen && !PushManager.shared.serverActive {
                     let who = (obj["lastInvite"] as? String).flatMap { $0.isEmpty ? nil : $0 }
                     FriendStore.notify(who.map { L("🎁 %1$@ استعمل كودك!", "\($0)") } ?? L("🎁 أحد استعمل كودك!"),
                                        L("لما يوصل ٣ من أخوياك هدفهم، تاخذ ثيم من اختيارك هدية"),

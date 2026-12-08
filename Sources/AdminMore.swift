@@ -513,3 +513,75 @@ struct SpecialChallengeCard: View {
         }
     }
 }
+
+// MARK: - إرسال إشعار للكل
+
+struct BroadcastAdminCard: View {
+    let act: AdminAction
+    @EnvironmentObject var friends: FriendStore
+    @State private var title = ""
+    @State private var text = ""
+    @State private var audience = "all"
+    @State private var stats: [String: Any] = [:]
+    @State private var confirm = false
+
+    private func count(_ k: String) -> Int { stats[k] as? Int ?? 0 }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label("إرسال إشعار 📣", systemImage: "bell.badge.fill")
+                .font(.system(size: 16, weight: .bold, design: .rounded))
+                .foregroundStyle(.white)
+            if !(stats["ready"] as? Bool ?? false) && !stats.isEmpty {
+                Text("الإشعارات الفورية مو مفعّلة في السيرفر للحين (جدول darbak_push_cfg فاضي).")
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Palette.orange)
+            }
+            Text("يوصل للي مفعّلين «أخبار وتحديات». خلّه قليل ومفيد (تحدي جديد، ميزة جديدة)، مو إعلانات.")
+                .font(.system(size: 12, design: .rounded))
+                .foregroundStyle(Palette.text2)
+                .fixedSize(horizontal: false, vertical: true)
+            Picker("", selection: $audience) {
+                Text("الكل \(Fmt.num(count("news")))").tag("all")
+                Text("بلس \(Fmt.num(count("plus")))").tag("plus")
+                Text("عربي \(Fmt.num(count("ar")))").tag("ar")
+                Text("English \(Fmt.num(count("en")))").tag("en")
+            }
+            .pickerStyle(.segmented)
+            InputField(title: "العنوان", text: $title, placeholder: "تحدي اليوم الوطني بدأ 🇸🇦")
+            InputField(title: "النص", text: $text, placeholder: "امش ١٠٠ ألف خطوة هالأسبوع وخذ الوسام")
+            Button {
+                hideKeyboard()
+                confirm = true
+            } label: {
+                Label("أرسل", systemImage: "paperplane.fill")
+            }
+            .buttonStyle(NeonButtonStyle(colors: [Palette.violet, Palette.pink]))
+            .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
+            Text("مسجلين للإشعارات: \(Fmt.num(count("tokens"))) · ينتظر الإرسال: \(Fmt.num(count("pending")))")
+                .font(.system(size: 11, design: .rounded))
+                .foregroundStyle(Palette.text3)
+        }
+        .padding(16)
+        .glassCard(tint: Palette.violet)
+        .task { await loadStats() }
+        .confirmationDialog("ترسل «\(title)»؟", isPresented: $confirm, titleVisibility: .visible) {
+            Button("أرسل الحين") {
+                Task {
+                    await act("darbak_admin_broadcast", ["p_title": title, "p_body": text, "p_audience": audience],
+                              "انرسل إشعار: \(title)")
+                    title = ""
+                    text = ""
+                    await loadStats()
+                }
+            }
+            Button("إلغاء", role: .cancel) {}
+        }
+    }
+
+    private func loadStats() async {
+        guard let data = try? await friends.adminCall("darbak_admin_push_stats"),
+              let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return }
+        stats = obj
+    }
+}

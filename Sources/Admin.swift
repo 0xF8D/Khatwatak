@@ -119,6 +119,7 @@ struct AdminView: View {
                                 }
                             case 1:
                                 PreviewFreeCard()
+                                BroadcastAdminCard(act: act)
                                 if let m = more {
                                     MaintenanceAdminCard(more: m, act: act)
                                 }

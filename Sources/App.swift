@@ -6,6 +6,7 @@ import UIKit
 
 @main
 struct DarbakApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var settings = AppSettings.shared
     @StateObject private var health = HealthStore.shared
     @StateObject private var walk = WalkMode.shared
@@ -31,6 +32,7 @@ struct DarbakApp: App {
                     Reminder.requestAuthorization()
                     _ = PlusStore.shared
                     await CommunityStore.shared.refreshStatus()
+                    PushManager.shared.send()
                 }
                 .onReceive(timer) { _ in
                     health.tick()

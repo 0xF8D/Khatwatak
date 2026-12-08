@@ -22,6 +22,7 @@ final class AppSettings: ObservableObject {
 }
 
 struct SettingsView: View {
+    @ObservedObject private var push = PushManager.shared
     @EnvironmentObject var settings: AppSettings
     @EnvironmentObject var walk: WalkMode
     @EnvironmentObject var health: HealthStore
@@ -201,6 +202,18 @@ struct SettingsView: View {
             }
             .tint(Palette.cyan)
             .padding(.top, 4)
+            Toggle(isOn: Binding(get: { push.news }, set: { push.setNews($0) })) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(L("📣 أخبار وتحديات خطوتك"))
+                        .font(.system(size: 15, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+                    Text(L("إشعارات بالتحديات الخاصة والمزايا الجديدة (قليلة، وتقدر تطفيها أي وقت)"))
+                        .font(.system(size: 12, design: .rounded))
+                        .foregroundStyle(Palette.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .tint(Palette.cyan)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)

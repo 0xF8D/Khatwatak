@@ -81,6 +81,7 @@ final class PlusStore: ObservableObject {
             if case .verified(let t) = result, Self.ids.contains(t.productID), t.revocationDate == nil {
                 has = true
                 Self.log(t)
+                PlusVerifier.send(jws: result.jwsRepresentation, tx: String(t.originalID))
             }
         }
         await MainActor.run { self.setPurchased(has) }
@@ -123,6 +124,7 @@ final class PlusStore: ObservableObject {
                 if case .verified(let t) = v {
                     await t.finish()
                     Self.log(t)
+                    PlusVerifier.send(jws: v.jwsRepresentation, tx: String(t.originalID))
                     await MainActor.run {
                         self.setPurchased(true)
                         Haptics.success()
