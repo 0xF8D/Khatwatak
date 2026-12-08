@@ -94,6 +94,8 @@ struct GroupMember: Codable, Identifiable, Equatable {
     var plus: Bool? = nil
     var role: String? = nil
     var streak: Int? = nil
+    /// رقمه في «أول ٥٠»
+    var pioneer: Int? = nil
     /// مفعّل «إخفاء ظهوري»
     var hidden: Bool? = nil
 

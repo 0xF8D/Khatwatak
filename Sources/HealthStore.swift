@@ -594,6 +594,8 @@ final class HealthStore: ObservableObject {
             if settings.milestoneHaptics { Haptics.light() }
         }
 
+        if active && s >= settings.goal { ReviewPrompt.goalReached(day: t) }
+
         if let tier = BadgeTier.highest(for: s), active {
             let done = UserDefaults.standard.integer(forKey: celebratedKey(t))
             if tier.steps > done {

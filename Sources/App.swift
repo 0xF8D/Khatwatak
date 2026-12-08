@@ -88,6 +88,12 @@ struct RootView: View {
     @State private var showOnboarding = false
     @State private var splash = true
     @ObservedObject private var community = CommunityStore.shared
+    @ObservedObject private var streak = StreakStore.shared
+
+    struct ShareDay: Identifiable {
+        let days: Int
+        var id: Int { days }
+    }
 
     private var locked: Bool { config.mustUpdate && !friends.isAdmin }
 
@@ -128,6 +134,18 @@ struct RootView: View {
             try? await Task.sleep(nanoseconds: 1_300_000_000)
             withAnimation(.easeOut(duration: 0.35)) { splash = false }
             if !Onboarding.accepted { showOnboarding = true }
+        }
+        .sheet(isPresented: $community.showPioneer) {
+            if let n = community.pioneer {
+                PioneerSheet(number: n, name: friends.trimmedName, joined: community.pioneerAt, isMe: true)
+                    .appEnvironment()
+                    .presentationDetents([.large])
+            }
+        }
+        .sheet(item: Binding(get: { streak.shareDay.map { ShareDay(days: $0) } }, set: { streak.shareDay = $0?.days })) { s in
+            StreakShareSheet(days: s.days)
+                .appEnvironment()
+                .presentationDetents([.large])
         }
         .sheet(isPresented: $community.showGift) {
             GiftThemeSheet()

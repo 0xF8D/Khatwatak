@@ -66,6 +66,9 @@ extension AppTheme {
         }
     }
 
+    /// الشخص بدون خلفية (شاشة البداية)
+    var markName: String { "Mark-" + rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
+
     /// اللوقو داخل التطبيق (بطاقات المشاركة)
     var logoName: String {
         switch self {

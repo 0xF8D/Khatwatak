@@ -215,6 +215,8 @@ enum Fmt {
         }
     }
     static func dayMonth(_ d: Date) -> String { dayMonthF.string(from: d) }
+    private static let dayMonthYearF = make("d MMMM yyyy")
+    static func dayMonthYear(_ d: Date) -> String { dayMonthYearF.string(from: d) }
     static func time(_ d: Date) -> String { timeF.string(from: d) }
 }
 

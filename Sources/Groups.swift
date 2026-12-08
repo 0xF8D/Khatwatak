@@ -115,6 +115,14 @@ struct FriendsView: View {
     @State private var weekMember: WeekSheet?
     @State private var codeInput = ""
     @State private var boardTab = false
+    @State private var pioneerOpen: PioneerOpen?
+
+    struct PioneerOpen: Identifiable {
+        let number: Int
+        let name: String
+        let isMe: Bool
+        var id: Int { number }
+    }
     @ObservedObject private var community = CommunityStore.shared
 
     enum SheetKind: Identifiable {
@@ -222,6 +230,11 @@ struct FriendsView: View {
                 .appEnvironment()
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
+        }
+        .sheet(item: $pioneerOpen) { p in
+            PioneerSheet(number: p.number, name: p.name, joined: p.isMe ? community.pioneerAt : nil, isMe: p.isMe)
+                .appEnvironment()
+                .presentationDetents([.large])
         }
         .onAppear { if !friends.hasName { editingProfile = true } }
         .onChange(of: friends.importTick) { _ in
@@ -697,6 +710,13 @@ struct FriendsView: View {
                         .lineLimit(1)
                     if king {
                         Text("👑").font(.system(size: 13))
+                    }
+                    if let n = r.isMe ? CommunityStore.shared.pioneer : r.member.pioneer {
+                        PioneerTag(number: n)
+                            .onTapGesture {
+                                Haptics.tap()
+                                pioneerOpen = PioneerOpen(number: n, name: r.name, isMe: r.isMe)
+                            }
                     }
                     StreakBadge(days: r.isMe ? StreakStore.shared.current : (r.member.streak ?? 0))
                     if role == "owner" {

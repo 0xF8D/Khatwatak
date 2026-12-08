@@ -43,6 +43,7 @@ struct SettingsView: View {
                 ScrollView {
                     VStack(spacing: 16) {
                         plusCard
+                        PioneerSettingsCard()
                         if Cloud.isConfigured {
                             nameCard
                             AppleAccountCard()
