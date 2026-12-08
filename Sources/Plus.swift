@@ -88,7 +88,7 @@ final class PlusStore: ObservableObject {
     }
 
     /// نسجل الشراء في السيرفر مرة وحدة (عشان «أرباحي» في لوحة الأدمن)
-    static func log(_ t: Transaction) {
+    static func log(_ t: StoreKit.Transaction) {
         let tx = String(t.originalID)
         let d = UserDefaults.standard
         var done = Set(d.stringArray(forKey: "loggedPurchases") ?? [])
