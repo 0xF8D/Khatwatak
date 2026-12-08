@@ -286,13 +286,14 @@ begin
         'product', product, 'sandbox', env ilike 'sandbox%'))
       from darbak_purchases), '[]'::jsonb),
     'money', (select jsonb_build_object('regular', price_regular, 'offer', price_offer, 'vat', vat_pct, 'fee', fee_pct,
+                                        'plusStrict', plus_strict,
                                         'maintenance', maintenance, 'maintenanceText', maintenance_text)
               from darbak_config where id = 1),
     'special', (select jsonb_build_object('active', active, 'title', title, 'target', target,
                                           'start', to_char(start_day, 'YYYY-MM-DD'), 'end', to_char(end_day, 'YYYY-MM-DD'))
                 from darbak_special where id = 1),
     'topGroups', coalesce((
-      select jsonb_agg(t order by t->>'steps' desc) from (
+      select jsonb_agg(t order by (t->>'steps')::bigint desc) from (
         select jsonb_build_object('code', g.code, 'name', g.name,
           'members', (select count(*) from darbak_members m where m.group_code = g.code),
           'steps', (select coalesce(sum(x), 0) from darbak_members m join darbak_profiles p on p.id = m.member_id,
@@ -559,10 +560,14 @@ end $$;
 -- بلس ما ينفتح في السيرفر إلا بعد ما الدالة verify-plus تتأكد من إيصال أبل (موقّع من أبل).
 alter table public.darbak_profiles add column if not exists plus_verified boolean not null default false;
 
+-- الحماية تشتغل بس لما تفعّلها من لوحة الأدمن (بعد ما تنشر verify-plus)
+alter table public.darbak_config add column if not exists plus_strict boolean not null default false;
+
 create or replace function public.darbak_plus_guard()
 returns trigger language plpgsql security definer set search_path = public, extensions as $$
 begin
-  if new.plus and not new.plus_verified then
+  if new.plus and not new.plus_verified
+     and coalesce((select plus_strict from darbak_config where id = 1), false) then
     new.plus := false;
   end if;
   return new;
@@ -577,6 +582,7 @@ alter table public.darbak_push_outbox add column if not exists claimed_at timest
 create or replace function public.darbak_push_claim(p_limit int)
 returns table (id bigint, token text, title text, body text, collapse text)
 language plpgsql security definer set search_path = public, extensions as $$
+#variable_conflict use_column
 begin
   return query
   with c as (
@@ -642,3 +648,42 @@ grant execute on function public.darbak_check(uuid, text) to service_role;
 -- ========== آخر خطوة (مرة وحدة، بعد ما تنشر دالة push) ==========
 -- غيّر PROJECT_REF لرقم مشروعك (موجود في رابط Supabase) وكلمة السر نفس PUSH_SECRET، وشغّل السطر:
 -- update public.darbak_push_cfg set url = 'https://PROJECT_REF.supabase.co/functions/v1/push', secret = 'نفس_PUSH_SECRET' where id = 1;
+
+
+create or replace function public.darbak_admin_set_plus_strict(p_id uuid, p_secret text, p_on boolean)
+returns void language plpgsql security definer set search_path = public, extensions as $$
+begin
+  perform darbak_admin_check(p_id, p_secret);
+  update darbak_config set plus_strict = coalesce(p_on, false), updated_at = now() where id = 1;
+end $$;
+
+-- إنشاء قروب: بلس المدفوع أو بلس الهدية من الأدمن (قبل كان المدفوع بس)
+create or replace function public.darbak_create_group(p_id uuid, p_secret text, p_name text, p_private boolean default false)
+returns text language plpgsql security definer set search_path = public, extensions as $$
+declare
+  alphabet constant text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  c text;
+  b bytea;
+  i int;
+begin
+  perform darbak_check(p_id, p_secret);
+  if not exists (select 1 from darbak_profiles where id = p_id and (plus or plus_granted)) then
+    raise exception 'plus_required';
+  end if;
+  if (select count(*) from darbak_groups where owner_id = p_id) >= 3 then
+    raise exception 'too_many';
+  end if;
+  p_name := left(btrim(coalesce(p_name, '')), 30);
+  if p_name = '' then raise exception 'group_name_required'; end if;
+  loop
+    b := gen_random_bytes(8);
+    c := '';
+    for i in 0..7 loop
+      c := c || substr(alphabet, 1 + (get_byte(b, i) % 32), 1);
+    end loop;
+    exit when not exists (select 1 from darbak_groups where code = c);
+  end loop;
+  insert into darbak_groups (code, name, owner_id, is_private) values (c, p_name, p_id, coalesce(p_private, false));
+  insert into darbak_members (group_code, member_id) values (c, p_id);
+  return c;
+end $$;

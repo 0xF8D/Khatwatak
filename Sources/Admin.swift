@@ -122,6 +122,7 @@ struct AdminView: View {
                                 BroadcastAdminCard(act: act)
                                 if let m = more {
                                     MaintenanceAdminCard(more: m, act: act)
+                                    PlusStrictAdminCard(more: m, act: act)
                                 }
                                 updateCard(s)
                                 announceCard

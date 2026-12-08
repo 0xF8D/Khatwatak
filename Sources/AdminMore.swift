@@ -19,6 +19,7 @@ struct AdminMore: Decodable {
         let fee: Double
         let maintenance: Bool
         let maintenanceText: String?
+        let plusStrict: Bool?
     }
 
     struct Special: Decodable {
@@ -583,5 +584,39 @@ struct BroadcastAdminCard: View {
         guard let data = try? await friends.adminCall("darbak_admin_push_stats"),
               let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return }
         stats = obj
+    }
+}
+
+// MARK: - حماية بلس
+
+struct PlusStrictAdminCard: View {
+    let more: AdminMore
+    let act: AdminAction
+    @State private var on = false
+    @State private var filled = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Toggle(isOn: Binding(get: { on }, set: { v in
+                on = v
+                Task { await act("darbak_admin_set_plus_strict", ["p_on": v], v ? "تشغّلت حماية بلس" : "انطفت حماية بلس") }
+            })) {
+                Label("حماية بلس من السيرفر 🛡️", systemImage: "checkmark.shield.fill")
+                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+            }
+            .tint(Palette.green)
+            Text("لو شغّلتها، بلس ما ينفتح في السيرفر (إنشاء قروب، «خله يمشي») إلا بإيصال من أبل تتأكد منه دالة verify-plus. شغّلها بعد ما تنشر الدالة وتجرب شراء من TestFlight.")
+                .font(.system(size: 11, design: .rounded))
+                .foregroundStyle(Palette.text2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(16)
+        .glassCard(tint: Palette.green)
+        .onAppear {
+            guard !filled else { return }
+            filled = true
+            on = more.money.plusStrict ?? false
+        }
     }
 }
