@@ -23,8 +23,6 @@ struct HomeView: View {
                 VStack(spacing: 20) {
                     header
 
-                    UpdateBanner()
-
                     AnnouncementBanner()
 
                     HealthAccessBanner()

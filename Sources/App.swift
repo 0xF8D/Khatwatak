@@ -27,7 +27,6 @@ struct DarbakApp: App {
                 .task {
                     health.start()
                     friends.start()
-                    UpdateChecker.shared.check()
                     RemoteConfig.shared.refresh(force: true)
                     Reminder.requestAuthorization()
                     _ = PlusStore.shared
@@ -45,7 +44,6 @@ struct DarbakApp: App {
                     if new == .active {
                         health.tick(force: true)
                         Task { await friends.sync(force: true) }
-                        UpdateChecker.shared.check()
                         RemoteConfig.shared.refresh()
                         WaterStore.shared.refreshDay()
                     }

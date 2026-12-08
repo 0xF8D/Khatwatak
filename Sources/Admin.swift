@@ -327,7 +327,7 @@ struct AdminView: View {
                         .font(.system(size: 16, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
                     Spacer()
-                    Text("آخر نسخة: \(updates.latest ?? updates.current)")
+                    Text("نسختك: \(updates.current)")
                         .font(.system(size: 12, design: .rounded))
                         .foregroundStyle(Palette.text3)
                 }
@@ -388,7 +388,7 @@ struct AdminView: View {
             HStack(alignment: .bottom, spacing: 8) {
                 InputField(title: "أقل نسخة مسموحة", text: $minVersion, placeholder: "مثلا 2.8", keyboard: .decimalPad)
                 Button("آخر نسخة") {
-                    minVersion = updates.latest ?? updates.current
+                    minVersion = updates.current
                 }
                 .buttonStyle(SoftButtonStyle(color: Palette.text2))
                 .padding(.bottom, 6)

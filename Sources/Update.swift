@@ -1,7 +1,7 @@
 // خطوتك — © 0xF8D
 //
-// يشيك على apps.json في GitHub (كل ٣ ساعات بالكثير)، ولو فيه نسخة أجدد
-// يطلع شريط في الصفحة الرئيسية: «فيه تحديث جديد».
+// الروابط، ورقم النسخة، والإعدادات اللي تجي من لوحة الأدمن (تحديث إجباري، رسالة للكل، صيانة).
+// التحديثات نفسها من الآب ستور.
 
 import SwiftUI
 
@@ -13,15 +13,10 @@ enum AppLinks {
     static let terms = URL(string: "https://0xf8d.com/khatwatak/terms")!
     /// رابط دعوة صديق (كود الدعوة = أول ٨ خانات من رقم حسابك)
     static func invite(_ code: String) -> URL { URL(string: "https://0xf8d.com/khatwatak/i/\(code)")! }
-    static let appStoreSearch = URL(string: "itms-apps://search.itunes.apple.com/WebObjects/MZSearch.woa/wa/search?media=software&term=Khatwatak")!
+    static let appStore = URL(string: "https://apps.apple.com/app/id6843094908")!
 
-    /// وين يروح زر «حمّل التحديث»: نسخة الآب ستور ← الآب ستور، والنسخة اللي من GitHub ← GitHub
-    static var updatePage: URL {
-        if Distribution.isAppStore {
-            return RemoteConfig.shared.storeURL ?? appStoreSearch
-        }
-        return UpdateChecker.pageURL
-    }
+    /// زر «حمّل التحديث» يفتح صفحة التطبيق في الآب ستور
+    static var updatePage: URL { RemoteConfig.shared.storeURL ?? appStore }
 }
 
 enum Distribution {
@@ -36,47 +31,12 @@ enum Distribution {
     }()
 }
 
+/// رقم نسختك (للتحديث الإجباري ولوحة الأدمن)
 final class UpdateChecker: ObservableObject {
     static let shared = UpdateChecker()
 
-    static let sourceURL = URL(string: "https://raw.githubusercontent.com/0xF8D/Khatwatak/main/apps.json")!
-    static let pageURL = URL(string: "https://github.com/0xF8D/Khatwatak/releases/latest")!
-
-    @Published private(set) var latest: String?
-    @Published var dismissed: String? {
-        didSet { UserDefaults.standard.set(dismissed, forKey: "update.dismissed") }
-    }
-
-    private var lastCheck = Date.distantPast
-
-    init() {
-        dismissed = UserDefaults.standard.string(forKey: "update.dismissed")
-    }
-
     var current: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
-    }
-
-    /// رقم النسخة الجديدة لو فيه (وما قفلت الشريط حقها)
-    var available: String? {
-        guard let latest, Self.isNewer(latest, than: current), latest != dismissed else { return nil }
-        return latest
-    }
-
-    func check() {
-        // نسخة الآب ستور: الآب ستور نفسه يحدّث التطبيق، فما نشيك على GitHub
-        guard !Distribution.isAppStore else { return }
-        guard Date().timeIntervalSince(lastCheck) > 3 * 3600 else { return }
-        lastCheck = Date()
-        let req = URLRequest(url: Self.sourceURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
-        URLSession.shared.dataTask(with: req) { data, _, _ in
-            guard let data,
-                  let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-                  let apps = obj["apps"] as? [[String: Any]],
-                  let versions = apps.first?["versions"] as? [[String: Any]],
-                  let v = versions.first?["version"] as? String else { return }
-            DispatchQueue.main.async { self.latest = v }
-        }.resume()
     }
 
     static func isNewer(_ a: String, than b: String) -> Bool {
@@ -88,44 +48,6 @@ final class UpdateChecker: ObservableObject {
             if p != q { return p > q }
         }
         return false
-    }
-}
-
-struct UpdateBanner: View {
-    @ObservedObject var updates = UpdateChecker.shared
-    @Environment(\.openURL) private var openURL
-
-    var body: some View {
-        if let v = updates.available {
-            HStack(spacing: 12) {
-                Image(systemName: "arrow.down.circle.fill")
-                    .font(.system(size: 26, weight: .bold))
-                    .foregroundStyle(Palette.cyan)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(L("فيه تحديث جديد v%1$@", "\(v)"))
-                        .font(.system(size: 15, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
-                    Text(Distribution.isAppStore ? L("حدّثه من الآب ستور، وبياناتك ما تروح") : L("ثبته فوق القديم، وبياناتك ما تروح"))
-                        .font(.system(size: 12, design: .rounded))
-                        .foregroundStyle(Palette.text2)
-                }
-                Spacer(minLength: 4)
-                Button(L("حمله")) {
-                    openURL(AppLinks.updatePage)
-                }
-                .buttonStyle(SoftButtonStyle(color: Palette.cyan))
-                Button {
-                    updates.dismissed = v
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(Palette.text3)
-                }
-                .buttonStyle(.plain)
-            }
-            .padding(14)
-            .glassCard(radius: 18, tint: Palette.cyan)
-        }
     }
 }
 
@@ -305,7 +227,7 @@ struct ForceUpdateGate: View {
             .buttonStyle(.plain)
             .padding(.top, 22)
 
-            Label(Distribution.isAppStore ? L("حدّثه من الآب ستور، وبياناتك ما تروح") : L("ثبّته فوق القديم، وبياناتك ما تروح"), systemImage: "checkmark.shield.fill")
+            Label(L("حدّثه من الآب ستور، وبياناتك ما تروح"), systemImage: "checkmark.shield.fill")
                 .font(.system(size: 12, weight: .semibold, design: .rounded))
                 .foregroundStyle(Palette.text3)
                 .padding(.top, 14)
