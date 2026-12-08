@@ -95,7 +95,7 @@ struct RootView: View {
         var id: Int { days }
     }
 
-    private var locked: Bool { config.mustUpdate && !friends.isAdmin }
+    private var locked: Bool { (config.mustUpdate || config.maintenance) && !friends.isAdmin }
 
     var body: some View {
         TabView(selection: $tab) {
@@ -124,6 +124,7 @@ struct RootView: View {
         .allowsHitTesting(!locked)
         .animation(.easeInOut(duration: 0.35), value: locked)
         .overlay { ForceUpdateGate() }
+        .overlay { MaintenanceGate() }
         .overlay {
             if splash {
                 SplashView()

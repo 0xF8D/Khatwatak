@@ -747,3 +747,10 @@
 "مشيت ٣٠ ألف خطوة في يوم واحد" = "Walked 30,000 steps in one day";
 "أسبوع الـ١٠٠" = "100K Week";
 "مشيت ١٠٠ ألف خطوة في أسبوع واحد" = "Walked 100,000 steps in one week";
+"نسوي صيانة" = "Under maintenance";
+"نسوي تحديث بسيط، نرجع بعد شوي 🙏" = "We're doing a quick update, back soon 🙏";
+"جرّب مرة ثانية" = "Try again";
+"تحدي خاص" = "Special challenge";
+"خلصته ✓" = "Done ✓";
+"امش %1$@ خطوة من %2$@ لين %3$@" = "Walk %1$@ steps from %2$@ to %3$@";
+"يبدأ %1$@ · الهدف %2$@ خطوة" = "Starts %1$@ · Goal %2$@ steps";

@@ -148,6 +148,17 @@ final class RemoteConfig: ObservableObject {
         let plusOfferText: String?
         let storeUrl: String?
         let challenges: [String: [String: Int]]?
+        let maintenance: Bool?
+        let maintenanceText: String?
+        let special: Special?
+    }
+
+    /// التحدي الخاص من الأدمن (مثل «تحدي اليوم الوطني»)
+    struct Special: Decodable, Equatable {
+        let title: String?
+        let target: Int
+        let start: String
+        let end: String
     }
 
     @Published private(set) var minVersion: String?
@@ -156,6 +167,9 @@ final class RemoteConfig: ObservableObject {
     @Published private(set) var plusOffer = false
     @Published private(set) var plusOfferText: String?
     @Published private(set) var storeURL: URL?
+    @Published private(set) var maintenance = false
+    @Published private(set) var maintenanceText: String?
+    @Published private(set) var special: Special?
     @Published var dismissedAnnouncement: Int {
         didSet { UserDefaults.standard.set(dismissedAnnouncement, forKey: "announcement.dismissed") }
     }
@@ -180,6 +194,9 @@ final class RemoteConfig: ObservableObject {
                 self.plusOffer = p.plusOffer ?? false
                 self.plusOfferText = p.plusOfferText
                 self.storeURL = p.storeUrl.flatMap { URL(string: $0) }
+                self.maintenance = p.maintenance ?? false
+                self.maintenanceText = p.maintenanceText
+                self.special = p.special
                 if let c = p.challenges { ChallengeOverrides.merge(c) }
             }
         }
