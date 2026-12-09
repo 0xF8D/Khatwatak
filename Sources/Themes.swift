@@ -81,20 +81,12 @@ extension AppTheme {
     }
 }
 
-/// أيقونة التطبيق تتبع الثيم (أو الأيقونة الأصلية لو طفّاها)
+/// أيقونة التطبيق تتبع الثيم دايم
 enum AppIconSwitcher {
-    static var followsTheme: Bool {
-        get { UserDefaults.standard.object(forKey: "iconFollowsTheme") as? Bool ?? true }
-        set {
-            UserDefaults.standard.set(newValue, forKey: "iconFollowsTheme")
-            apply()
-        }
-    }
-
     static func apply() {
         let app = UIApplication.shared
         guard app.supportsAlternateIcons else { return }
-        let want = followsTheme ? ThemeStore.shared.current.iconName : nil
+        let want = ThemeStore.shared.current.iconName
         guard app.alternateIconName != want else { return }
         app.setAlternateIconName(want) { _ in }
     }
@@ -102,7 +94,6 @@ enum AppIconSwitcher {
 
 /// بطاقة الثيمات في الإعدادات
 struct ThemePicker: View {
-    @State private var iconFollows = AppIconSwitcher.followsTheme
     @ObservedObject private var theme = ThemeStore.shared
     @ObservedObject private var plus = PlusStore.shared
     @ObservedObject private var community = CommunityStore.shared
@@ -169,21 +160,6 @@ struct ThemePicker: View {
                     .buttonStyle(.plain)
                 }
             }
-            Toggle(isOn: Binding(get: { iconFollows }, set: { v in
-                iconFollows = v
-                AppIconSwitcher.followsTheme = v
-            })) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L("أيقونة التطبيق تتبع الثيم"))
-                        .font(.system(size: 14, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
-                    Text(L("طفّها عشان ترجع الأيقونة الأصلية"))
-                        .font(.system(size: 11, design: .rounded))
-                        .foregroundStyle(Palette.text2)
-                }
-            }
-            .tint(Palette.cyan)
-            .padding(.top, 2)
         }
         .padding(16)
         .glassCard()

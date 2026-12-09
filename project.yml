@@ -7,7 +7,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "6.0"
+    MARKETING_VERSION: "6.1"
     CURRENT_PROJECT_VERSION: "40"
     TARGETED_DEVICE_FAMILY: "1"
 targets:
@@ -62,6 +62,7 @@ targets:
         NSHealthShareUsageDescription: "خطوتك يقرأ خطواتك ومسافتك وسعراتك والطوابق من الصحة (الجوال والساعة) عشان يحسب مستواك وتحدياتك ودروعك. لو دخلت قروب، ينرسل له مجموع خطواتك اليومي بس."
         NSHealthUpdateUsageDescription: "خطوتك ما يكتب ولا يعدل أي شي في الصحة، يقرأ بس خطواتك ومسافتك وسعراتك والطوابق عشان يحسب مستواك وتحدياتك."
         NSMotionUsageDescription: "خطوتك يستخدم عداد خطوات الجوال عشان يحدث خطواتك مباشرة وأنت تمشي."
+        NSCameraUsageDescription: "خطوتك يستخدم الكاميرا بس لما تصور باركود منتج، عشان يجيب لك سعراته وبروتينه وكاربه ودهونه."
     entitlements:
       path: Config/Darbak.entitlements
       properties:

@@ -14,7 +14,7 @@ enum AccountBackup {
         "water.goal", "water.log",
         "streakCurrent", "streakFreezes", "streakFrozen", "streakGrant",
         "streakProcessed", "streakSent", "streakMilestone",
-        "bonusTheme", "bonusThemes", "iconFollowsTheme",
+        "bonusTheme", "bonusThemes",
         "pushNews", "hideSeen", "reviewAsked", "reviewGoalDays", "giftShown"
     ]
     /// من مخزن التطبيق المشترك مع الويدجت

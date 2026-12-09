@@ -191,12 +191,7 @@ struct SettingsView: View {
             Label(L("اسمك"), systemImage: "person.fill")
                 .font(.system(size: 15, weight: .bold, design: .rounded))
                 .foregroundStyle(.white)
-            InputField(title: L("يطلع لأخوياك في القروب والصدارة"), text: $friends.name, placeholder: L("مثلا: أبو فلان"))
-            if ContentFilter.isBad(friends.name) {
-                Text(L("الاسم فيه كلمة غير مناسبة، بيطلع للناس «مستخدم»"))
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
-                    .foregroundStyle(Palette.orange)
-            }
+            NameEditor()
             Toggle(isOn: Binding(get: { friends.hideSeen }, set: { friends.setHideSeen($0) })) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(L("👻 إخفاء ظهوري"))
@@ -609,5 +604,64 @@ enum AppRestart {
         UserDefaults.standard.synchronize()
         UIControl().sendAction(#selector(NSXPCConnection.suspend), to: UIApplication.shared, for: nil)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { exit(0) }
+    }
+}
+
+/// تعديل الاسم: تكتب وتضغط «احفظ»، والسيرفر يتأكد إن الاسم مو مأخوذ
+struct NameEditor: View {
+    @ObservedObject private var friends = FriendStore.shared
+    @State private var text = ""
+    @State private var error: String?
+    @State private var saved = false
+    @State private var busy = false
+
+    private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var changed: Bool { trimmed != friends.trimmedName }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            InputField(title: L("يطلع لأخوياك في القروب والصدارة"), text: $text, placeholder: "Walker1234")
+            if ContentFilter.isBad(text) {
+                Text(L("الاسم فيه كلمة غير مناسبة، بيطلع للناس «مستخدم»"))
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Palette.orange)
+            }
+            if let error {
+                Text(error)
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Palette.pink)
+            } else if saved && !changed {
+                Text(L("انحفظ اسمك ✓"))
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Palette.green)
+            }
+            if changed {
+                Button {
+                    hideKeyboard()
+                    busy = true
+                    error = nil
+                    Task {
+                        let e = await friends.setName(trimmed)
+                        await MainActor.run {
+                            busy = false
+                            error = e
+                            saved = e == nil
+                            if e == nil { Haptics.success() }
+                        }
+                    }
+                } label: {
+                    if busy {
+                        ProgressView().tint(.white)
+                    } else {
+                        Label(L("احفظ الاسم"), systemImage: "checkmark")
+                    }
+                }
+                .buttonStyle(SoftButtonStyle(color: Palette.cyan))
+                .disabled(busy || trimmed.count < 3)
+            }
+        }
+        .onAppear { text = friends.name }
+        .onChange(of: friends.name) { n in if !busy { text = n } }
+        .onChange(of: text) { _ in error = nil }
     }
 }

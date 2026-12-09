@@ -348,13 +348,20 @@ struct ReportBlockBar: View {
 struct LeaderboardTab: View {
     @EnvironmentObject var friends: FriendStore
     @ObservedObject private var community = CommunityStore.shared
+    /// سجل الأبطال (من زر 🏆 في الرئيسية): الصدارة العامة + أبطال الأيام والأسابيع والشهور اللي فاتت
+    var champions = false
 
     var body: some View {
         ZStack {
             AppBackground()
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    ScreenTitle(title: L("الصدارة"), subtitle: L("أكثر الناس مشياً في خطوتك"))
+                    if champions {
+                        ScreenTitle(title: L("سجل الأبطال 🏆"), subtitle: L("أكثر الناس مشياً في خطوتك"))
+                            .padding(.top, 14)
+                    } else {
+                        ScreenTitle(title: L("الصدارة"), subtitle: L("أكثر الناس مشياً في خطوتك"))
+                    }
 
                     if !Cloud.isConfigured {
                         Text(L("القروبات مو مفعلة في هذي النسخة."))
@@ -366,6 +373,7 @@ struct LeaderboardTab: View {
                         nameCard
                     } else {
                         LeaderboardSection()
+                        if champions { ChampionsHistory() }
                     }
                 }
                 .padding(.horizontal, 18)
@@ -415,7 +423,7 @@ struct LeaderboardTab: View {
             Text(L("عرّف بنفسك"))
                 .font(.system(size: 16, weight: .bold, design: .rounded))
                 .foregroundStyle(.white)
-            InputField(title: L("يطلع لأخوياك في القروب والصدارة"), text: $friends.name, placeholder: L("مثلا: أبو فلان"))
+            NameEditor()
         }
         .padding(16)
         .glassCard()

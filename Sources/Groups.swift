@@ -168,11 +168,11 @@ struct FriendsView: View {
                     } else {
                         if !friends.consented {
                             consentCard
-                        } else if editingProfile || !friends.hasName {
+                        } else if editingProfile {
                             profileEditor
                         }
 
-                        if friends.consented && friends.hasName {
+                        if friends.consented && friends.hasName && friends.selectedGroup != nil {
                             Picker("", selection: $boardTab) {
                                 Text(L("قروبي")).tag(false)
                                 Text(L("🏆 الصدارة")).tag(true)
@@ -180,8 +180,11 @@ struct FriendsView: View {
                             .pickerStyle(.segmented)
                         }
 
-                        if boardTab && friends.consented && friends.hasName {
-                            LeaderboardSection()
+                        if boardTab && friends.consented && friends.hasName, let g = friends.selectedGroup {
+                            if friends.groups.count > 1 {
+                                groupSwitcher
+                            }
+                            GroupBoardSection(group: g, openHistory: { sheet = .history(g) })
                         } else {
 
                         ForEach(friends.pending) { p in
@@ -195,7 +198,9 @@ struct FriendsView: View {
                             if friends.canManage(g) && !g.pendingRequests.isEmpty {
                                 requestsCard(g)
                             }
-                            challengeSection(g)
+                            if let c = g.challenge {
+                                ChallengeCard(group: g, challenge: c, onNew: { sheet = .challenge(g) })
+                            }
                             rankingCard(g)
                         } else if friends.consented {
                             joinHero
@@ -236,7 +241,6 @@ struct FriendsView: View {
                 .appEnvironment()
                 .presentationDetents([.large])
         }
-        .onAppear { if !friends.hasName { editingProfile = true } }
         .onChange(of: friends.importTick) { _ in
             // فتحت رابط دعوة ولسى ما كتبت اسمك
             if !friends.hasName { codeInput = friends.pendingCode }
@@ -275,14 +279,15 @@ struct FriendsView: View {
 
     private var header: some View {
         HStack(alignment: .bottom) {
-            if boardTab {
+            if boardTab, let g = friends.selectedGroup {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(L("الصدارة"))
                         .font(.system(size: 30, weight: .heavy, design: .rounded))
                         .foregroundStyle(.white)
-                    Text(L("أكثر الناس مشياً في خطوتك"))
-                        .font(.system(size: 14, design: .rounded))
+                    Text(g.name)
+                        .font(.system(size: 14, weight: .semibold, design: .rounded))
                         .foregroundStyle(Palette.text2)
+                        .lineLimit(1)
                 }
             } else if let g = friends.selectedGroup {
                 VStack(alignment: .leading, spacing: 3) {
@@ -314,17 +319,44 @@ struct FriendsView: View {
             Spacer()
             if !boardTab && friends.selectedGroup != nil && friends.consented {
                 HStack(spacing: 8) {
-                    if let g = friends.selectedGroup {
-                        trophyButton { sheet = .history(g) }
-                    }
                     circleButton("plus") { sheet = .join }
                     if let g = friends.selectedGroup {
-                        circleButton("ellipsis") { sheet = .settings(g) }
+                        groupMenu(g)
                     }
                 }
             }
         }
         .padding(.top, 10)
+    }
+
+    /// ⋯ القروب: تحدي جديد، أبطال التحديات، الإعدادات
+    private func groupMenu(_ g: CloudGroup) -> some View {
+        Menu {
+            if friends.canManage(g) && g.challenge == nil {
+                Button {
+                    sheet = .challenge(g)
+                } label: {
+                    Label(L("سوّ تحدي للقروب"), systemImage: "bolt.fill")
+                }
+            }
+            Button {
+                sheet = .history(g)
+            } label: {
+                Label(L("أبطال تحديات القروب"), systemImage: "trophy.fill")
+            }
+            Button {
+                sheet = .settings(g)
+            } label: {
+                Label(L("إعدادات القروب"), systemImage: "gearshape.fill")
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(Palette.cyan)
+                .frame(width: 40, height: 40)
+                .background(Palette.cyan.opacity(0.12), in: Circle())
+                .overlay(Circle().strokeBorder(Palette.cyan.opacity(0.35), lineWidth: 1))
+        }
     }
 
     /// سجل الأبطال 🏆 (زر صغير فوق)
@@ -787,12 +819,7 @@ struct FriendsView: View {
             Text(L("عرّف بنفسك"))
                 .font(.system(size: 16, weight: .bold, design: .rounded))
                 .foregroundStyle(.white)
-            InputField(title: L("اسمك (يطلع لأخوياك في القروب)"), text: $friends.name, placeholder: L("مثلا: أبو فلان"))
-            if ContentFilter.isBad(friends.name) {
-                Text(L("الاسم فيه كلمة غير مناسبة، بيطلع للناس «مستخدم»"))
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
-                    .foregroundStyle(Palette.orange)
-            }
+            NameEditor()
             Text(L("تقدر تغيّره بعدين من الإعدادات"))
                 .font(.system(size: 12, design: .rounded))
                 .foregroundStyle(Palette.text3)

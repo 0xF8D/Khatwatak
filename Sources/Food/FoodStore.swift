@@ -23,6 +23,12 @@ struct Ingredient: Codable, Identifiable, Equatable {
     var unit: FoodUnit
     var refAmount: Double   // مثلا 100
     var refKcal: Double     // مثلا 200
+    /// الماكروز لنفس الكمية (جرام) — اختياري، يجي من الباركود أو تكتبه
+    var refProtein: Double? = nil
+    var refCarbs: Double? = nil
+    var refFat: Double? = nil
+
+    var hasMacros: Bool { refProtein != nil || refCarbs != nil || refFat != nil }
 
     func kcal(for amount: Double) -> Double {
         refAmount > 0 ? amount / refAmount * refKcal : 0
