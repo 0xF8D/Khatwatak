@@ -162,26 +162,6 @@ struct GroupBoardSection: View {
             } else {
                 ProgressView().tint(.white).frame(maxWidth: .infinity).padding(.vertical, 30)
             }
-
-            Button {
-                Haptics.tap()
-                openHistory()
-            } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "trophy.fill")
-                        .foregroundStyle(Palette.gold)
-                    Text(L("أبطال تحديات القروب"))
-                        .font(.system(size: 14, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
-                    Spacer()
-                    Image(systemName: "chevron.forward")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(Palette.text3)
-                }
-                .padding(14)
-                .glassCard(tint: Palette.gold)
-            }
-            .buttonStyle(.plain)
         }
         .task(id: "\(group.code)-\(period.rawValue)-\(community.reloadTick)") { await load() }
     }

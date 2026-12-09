@@ -205,18 +205,6 @@ struct SettingsView: View {
             }
             .tint(Palette.cyan)
             .padding(.top, 4)
-            Toggle(isOn: Binding(get: { push.news }, set: { push.setNews($0) })) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(L("📣 أخبار وتحديات خطوتك"))
-                        .font(.system(size: 15, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
-                    Text(L("إشعارات بالتحديات الخاصة والمزايا الجديدة (قليلة، وتقدر تطفيها أي وقت)"))
-                        .font(.system(size: 12, design: .rounded))
-                        .foregroundStyle(Palette.text2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .tint(Palette.cyan)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -381,30 +369,19 @@ struct SettingsView: View {
                 .font(.system(size: 15, weight: .bold, design: .rounded))
                 .foregroundStyle(.white)
             if apple.linked {
-                Label(L("محفوظ بأبل ✓ لو حذفت التطبيق أو غيرت جوالك، سجل دخول بأبل ويرجع لك كل شي."), systemImage: "apple.logo")
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
-                    .foregroundStyle(Palette.green)
-                    .fixedSize(horizontal: false, vertical: true)
+                Text(L("لو حذفت التطبيق أو غيرت جوالك، سجل دخول ويرجع لك كل شي"))
+                    .font(.system(size: 12, design: .rounded))
+                    .foregroundStyle(Palette.text2)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
             }
-            Text(L("تقدر تحذف حسابك وكل بياناته من السيرفر، وتطلع من كل القروبات."))
-                .font(.system(size: 12, design: .rounded))
-                .foregroundStyle(Palette.text2)
-                .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 10) {
-                Button(role: .destructive) {
-                    confirmDelete = true
-                } label: {
-                    Label(L("احذف حسابي وبياناتي"), systemImage: "trash")
-                }
-                .buttonStyle(SoftButtonStyle(color: Palette.pink))
-                .disabled(friends.busy)
-                Link(destination: AppLinks.privacy) {
-                    Text(L("سياسة الخصوصية"))
-                        .font(.system(size: 13, weight: .semibold, design: .rounded))
-                        .foregroundStyle(Palette.cyan)
-                        .underline()
-                }
+            Button(role: .destructive) {
+                confirmDelete = true
+            } label: {
+                Label(L("احذف حسابي وبياناتي"), systemImage: "trash")
             }
+            .buttonStyle(SoftButtonStyle(color: Palette.pink))
+            .disabled(friends.busy)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
