@@ -15,8 +15,18 @@ enum AppLinks {
     static func invite(_ code: String) -> URL { URL(string: "https://0xf8d.com/khatwatak/i/\(code)")! }
     static let appStore = URL(string: "https://apps.apple.com/app/id6843094908")!
 
-    /// زر «حمّل التحديث» يفتح صفحة التطبيق في الآب ستور
-    static var updatePage: URL { RemoteConfig.shared.storeURL ?? appStore }
+    /// يفتح صفحة التطبيق في تطبيق الآب ستور مباشرة (مو البحث ولا سفاري)
+    static let appStoreDirect = URL(string: "itms-apps://apps.apple.com/app/id6843094908")!
+
+    /// زر «حمّل التحديث» يفتح صفحة التطبيق في الآب ستور على طول.
+    /// رابط الأدمن ينقبل بس لو فيه رقم التطبيق، ويتحول لـ itms-apps عشان يفتح المتجر نفسه.
+    static var updatePage: URL {
+        if let u = RemoteConfig.shared.storeURL?.absoluteString,
+           let r = u.range(of: #"id\d{6,}"#, options: .regularExpression) {
+            return URL(string: "itms-apps://apps.apple.com/app/" + u[r]) ?? appStoreDirect
+        }
+        return appStoreDirect
+    }
 }
 
 enum Distribution {
