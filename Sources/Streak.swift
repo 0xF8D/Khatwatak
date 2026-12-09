@@ -38,6 +38,15 @@ final class StreakStore: ObservableObject {
         current = d.integer(forKey: "streakCurrent")
     }
 
+    /// بعد استرجاع النسخة الاحتياطية (السلسلة تنحسب من جديد مع أرقام الصحة)
+    func reload() {
+        freezes = d.object(forKey: "streakFreezes") as? Int ?? 1
+        frozen = Set(d.stringArray(forKey: "streakFrozen") ?? [])
+        lastSent = d.object(forKey: "streakSent") as? Int ?? -1
+        current = d.integer(forKey: "streakCurrent")
+        real = current
+    }
+
     private static let keyFormatter: DateFormatter = {
         let f = DateFormatter()
         f.calendar = Calendar(identifier: .gregorian)

@@ -19,10 +19,18 @@ final class AppSettings: ObservableObject {
         milestoneHaptics = d.object(forKey: "milestoneHaptics") as? Bool ?? true
     }
 
+    /// بعد استرجاع النسخة الاحتياطية
+    func reload() {
+        let g = d.integer(forKey: "goal")
+        if Self.goals.contains(g), g != goal { goal = g }
+        milestoneHaptics = d.object(forKey: "milestoneHaptics") as? Bool ?? true
+    }
+
 }
 
 struct SettingsView: View {
     @ObservedObject private var push = PushManager.shared
+    @ObservedObject private var apple = AppleAccount.shared
     @EnvironmentObject var settings: AppSettings
     @EnvironmentObject var walk: WalkMode
     @EnvironmentObject var health: HealthStore
@@ -227,7 +235,7 @@ struct SettingsView: View {
                     Text(L("🚶 وضع المشي"))
                         .font(.system(size: 15, weight: .semibold, design: .rounded))
                         .foregroundStyle(.white)
-                    Text(L("تطلع خطواتك مباشرة على شاشة القفل والجزيرة وأنت تمشي."))
+                    Text(L("تطلع خطواتك مباشرة على شاشة القفل وأنت تمشي."))
                         .font(.system(size: 12, design: .rounded))
                         .foregroundStyle(Palette.text2)
                 }
@@ -374,10 +382,16 @@ struct SettingsView: View {
     /// حذف الحساب والبيانات من سيرفر القروبات (مطلوب من أبل)
     private var accountCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label(L("حسابك في القروب"), systemImage: "person.crop.circle")
+            Label(L("حسابك"), systemImage: "person.crop.circle")
                 .font(.system(size: 15, weight: .bold, design: .rounded))
                 .foregroundStyle(.white)
-            Text(L("اسمك ومستواك وأرقام أيامك محفوظة في سيرفر القروبات عشان يشوفها أخوياك. تقدر تحذفها كلها، وتطلع من كل القروبات."))
+            if apple.linked {
+                Label(L("محفوظ بأبل ✓ لو حذفت التطبيق أو غيرت جوالك، سجل دخول بأبل ويرجع لك كل شي."), systemImage: "apple.logo")
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Palette.green)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Text(L("تقدر تحذف حسابك وكل بياناته من السيرفر، وتطلع من كل القروبات."))
                 .font(.system(size: 12, design: .rounded))
                 .foregroundStyle(Palette.text2)
                 .fixedSize(horizontal: false, vertical: true)

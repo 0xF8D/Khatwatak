@@ -342,6 +342,7 @@ final class FriendStore: ObservableObject {
     /// يرسل خطواتك واسمك، ويجيب آخر أرقام القروبات
     func sync(force: Bool = false) async {
         guard Cloud.isConfigured else { return }
+        await pullRename()
         let plan: (Bool, Data)? = await MainActor.run {
             guard self.hasName, self.consented, !self.syncing else { return nil }
             self.syncing = true
@@ -359,6 +360,7 @@ final class FriendStore: ObservableObject {
                     self.pushHideSeen()
                     PushManager.shared.sendIfNeeded()
                 }
+                Task { await AccountBackup.uploadIfNeeded() }
             }
             try await refreshGroups()
             await checkNudges()
@@ -371,6 +373,21 @@ final class FriendStore: ObservableObject {
             await MainActor.run { self.offline = isOffline }
         }
         await MainActor.run { self.syncing = false }
+    }
+
+    /// الأدمن غيّر اسمك؟ ناخذ الاسم الجديد قبل ما نرسل القديم (كل ٥ دقايق)
+    private var lastNameCheck = Date.distantPast
+    private func pullRename() async {
+        guard consented, hasName, Date().timeIntervalSince(lastNameCheck) > 5 * 60 else { return }
+        lastNameCheck = Date()
+        guard let data = try? await Cloud.call("darbak_my_name", auth()),
+              let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let at = (obj["renamedAt"] as? NSNumber)?.doubleValue, at > d.double(forKey: "renamedSeen"),
+              let newName = obj["name"] as? String, !newName.isEmpty else { return }
+        await MainActor.run {
+            self.d.set(at, forKey: "renamedSeen")
+            if newName != self.trimmedName { self.name = newName }
+        }
     }
 
     /// التطبيق انقفل: نرسل آخر خطواتك قبل ما iOS يوقفه (ياخذ ثواني)

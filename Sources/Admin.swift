@@ -66,6 +66,8 @@ struct AdminView: View {
     @State private var more: AdminMore?
     @State private var pioneerTarget: AdminStats.User?
     @State private var pioneerInput = ""
+    @State private var renameTarget: AdminStats.User?
+    @State private var renameInput = ""
     @State private var loading = false
     @State private var error: String?
     @State private var filled = false
@@ -207,6 +209,17 @@ struct AdminView: View {
             Button("إلغاء", role: .cancel) {}
         } message: { u in
             Text("رقم «\(u.name)» في شارة أول ٥٠")
+        }
+        .alert("غيّر الاسم", isPresented: Binding(get: { renameTarget != nil }, set: { if !$0 { renameTarget = nil } }),
+               presenting: renameTarget) { u in
+            TextField("الاسم الجديد", text: $renameInput)
+            Button("حفظ") {
+                let n = renameInput.trimmingCharacters(in: .whitespacesAndNewlines)
+                Task { await act("darbak_admin_rename", ["p_member": u.id, "p_name": n], done: "صار اسمه «\(n.isEmpty ? "مستخدم" : n)»") }
+            }
+            Button("إلغاء", role: .cancel) {}
+        } message: { u in
+            Text("الاسم الحالي: «\(u.name)». لو تركته فاضي يصير «مستخدم»")
         }
         .confirmationDialog(deleteUser.map { "تحذف حساب «\($0.name)»؟ يطلع من كل المجموعات" } ?? "",
                             isPresented: Binding(get: { deleteUser != nil }, set: { if !$0 { deleteUser = nil } }),
@@ -509,8 +522,8 @@ struct AdminView: View {
                             .font(.system(size: 9, design: .rounded))
                             .foregroundStyle(Palette.text3)
                     }
-                    if !friends.isMe(id: u.id) {
-                        Menu {
+                    let isMe = friends.isMe(id: u.id)
+                    Menu {
                             Button {
                                 UIPasteboard.general.string = u.id
                                 toast = "نسخت رقمه"
@@ -518,9 +531,17 @@ struct AdminView: View {
                                 Label("انسخ رقمه", systemImage: "doc.on.doc")
                             }
                             Button {
-                                adminTarget = u
+                                renameInput = u.name
+                                renameTarget = u
                             } label: {
-                                Label(u.admin ? "شيل الأدمن" : "خله أدمن", systemImage: u.admin ? "person.badge.minus" : "person.badge.key.fill")
+                                Label("غيّر اسمه", systemImage: "pencil")
+                            }
+                            if !isMe {
+                                Button {
+                                    adminTarget = u
+                                } label: {
+                                    Label(u.admin ? "شيل الأدمن" : "خله أدمن", systemImage: u.admin ? "person.badge.minus" : "person.badge.key.fill")
+                                }
                             }
                             if let e = extras {
                                 let granted = e.isGranted(u.id)
@@ -537,10 +558,12 @@ struct AdminView: View {
                                 } label: {
                                     Label(hidden ? "رجّعه للصدارة" : "اخفه من الصدارة", systemImage: "eye.slash")
                                 }
-                                Button {
-                                    Task { await act("darbak_admin_rename", ["p_member": u.id, "p_name": "مستخدم"], done: "تغير اسمه") }
-                                } label: {
-                                    Label("سمّه «مستخدم»", systemImage: "textformat")
+                                if !isMe {
+                                    Button {
+                                        Task { await act("darbak_admin_rename", ["p_member": u.id, "p_name": "مستخدم"], done: "تغير اسمه") }
+                                    } label: {
+                                        Label("سمّه «مستخدم»", systemImage: "textformat")
+                                    }
                                 }
                             }
                             if let m = more {
@@ -551,17 +574,21 @@ struct AdminView: View {
                                     Label(m.pioneerOf[u.id].map { "رقم الرواد: #\($0)" } ?? "أعطه رقم الرواد", systemImage: "rosette")
                                 }
                                 let banned = m.banned.contains(u.id)
+                                if !isMe {
                                 Button(role: banned ? nil : .destructive) {
                                     Task { await act("darbak_admin_set_member", ["p_member": u.id, "p_field": "banned", "p_value": !banned],
                                                      done: banned ? "انفك الحظر عن \(u.name)" : "انحظر \(u.name) من التطبيق") }
                                 } label: {
                                     Label(banned ? "فك الحظر" : "احظره من التطبيق", systemImage: "hand.raised.fill")
                                 }
+                                }
                             }
-                            Button(role: .destructive) {
-                                deleteUser = u
-                            } label: {
-                                Label("احذف الحساب", systemImage: "trash")
+                            if !isMe {
+                                Button(role: .destructive) {
+                                    deleteUser = u
+                                } label: {
+                                    Label("احذف الحساب", systemImage: "trash")
+                                }
                             }
                         } label: {
                             Image(systemName: "ellipsis")
@@ -569,7 +596,6 @@ struct AdminView: View {
                                 .foregroundStyle(Palette.text2)
                                 .frame(width: 26, height: 30)
                         }
-                    }
                 }
                 .padding(12)
                 .glassCard(radius: 16)

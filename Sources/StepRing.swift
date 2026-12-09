@@ -151,39 +151,59 @@ struct StepRing: View {
     }
 }
 
-/// العداد يزيد خطوة خطوة: الآيفون يرسل الخطوات دفعات (+٣، +٥)، فنعدّها قدامك
-/// واحد واحد لين نوصل الرقم الصحيح. شكل بس، الرقم الحقيقي ما يتغير.
+/// العداد يزيد خطوة خطوة وأنت فاتح التطبيق: الآيفون يرسل الخطوات دفعات (+٣، +٥…)،
+/// فنوزّع كل دفعة على الوقت لين الدفعة الجاية عشان يمشي العداد بسلاسة بدون وقفات.
+/// أول ما تفتح التطبيق (أو ترجع له) يطلع رقمك على طول بدون عد. شكل بس، الرقم الحقيقي ما يتغير.
 struct TickingSteps: View {
     let target: Int
+    @Environment(\.scenePhase) private var phase
     @State private var shown: Int?
     @State private var job: Task<Void, Never>?
+    /// قبل هالوقت أي تحديث يطلع مباشرة (التطبيق توه انفتح ويلحق الأرقام)
+    @State private var settleUntil = Date().addingTimeInterval(3)
+    /// متى وصلت آخر دفعة (عشان نعرف كم نوزّع الدفعة الجاية)
+    @State private var lastBatch = Date()
 
     var body: some View {
         Text(Fmt.num(shown ?? target))
             .contentTransition(.numericText())
-            .onAppear { shown = target }
+            .onAppear { jump(to: target, settle: true) }
             .onChange(of: target) { new in tick(to: new) }
+            .onChange(of: phase) { p in
+                if p == .active { jump(to: target, settle: true) } else { job?.cancel() }
+            }
             .onDisappear { job?.cancel() }
     }
 
-    private func tick(to new: Int) {
+    private func jump(to new: Int, settle: Bool = false) {
         job?.cancel()
+        if settle { settleUntil = Date().addingTimeInterval(3) }
+        lastBatch = Date()
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { shown = new }
+    }
+
+    private func tick(to new: Int) {
+        let now = Date()
         let from = shown ?? new
         let diff = new - from
-        // نزول أو قفزة كبيرة (فتحت التطبيق بعد مشي): نروح له مباشرة
-        guard diff > 0, diff <= 80 else {
-            withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { shown = new }
+        // نزول، أو التطبيق توه انفتح، أو قفزة كبيرة (فوق ٢٠٠): نروح للرقم مباشرة
+        guard diff > 0, diff <= 200, now >= settleUntil else {
+            jump(to: new)
             return
         }
-        // كل الدفعة تخلص في ~٢ ثانية بالكثير، وبين ٠.٠٤ و٠.٣ ثانية لكل خطوة
-        let step = min(0.3, max(0.04, 2.0 / Double(diff)))
+        // نوزّع الدفعة على نفس الوقت اللي أخذته الدفعة اللي قبلها (بين ١ و٦ ثواني)
+        // فالعداد يظل يمشي لين توصل الدفعة الجاية بدل ما يركض ويوقف
+        let window = min(6, max(1, now.timeIntervalSince(lastBatch)))
+        lastBatch = now
+        let step = min(1.0, max(0.03, window / Double(diff)))
+        job?.cancel()
         job = Task { @MainActor in
             var v = from
             while v < new {
                 try? await Task.sleep(nanoseconds: UInt64(step * 1_000_000_000))
                 if Task.isCancelled { return }
                 v += 1
-                withAnimation(.easeOut(duration: min(step, 0.2))) { shown = v }
+                withAnimation(.easeOut(duration: min(step, 0.25))) { shown = v }
             }
         }
     }

@@ -756,3 +756,10 @@
 "يبدأ %1$@ · الهدف %2$@ خطوة" = "Starts %1$@ · Goal %2$@ steps";
 "📣 أخبار وتحديات خطوتك" = "📣 Khatwatak news & challenges";
 "إشعارات بالتحديات الخاصة والمزايا الجديدة (قليلة، وتقدر تطفيها أي وقت)" = "Notifications about special challenges and new features (rare, turn off anytime)";
+
+/* 6.1 */
+"نرسل لك إشعارات عن قروبك، وأخبار وتحديات خطوتك. تقدر توقفها أي وقت من الإعدادات." = "We send you notifications about your group, plus Khatwatak news and challenges. You can turn them off anytime in Settings.";
+"سجل دخول بأبل عشان ما يضيع حسابك لو غيرت جوالك أو حذفت التطبيق: قروباتك، وسلسلتك، وثيمك، وسعراتك، ومويتك." = "Sign in with Apple so you don't lose your account if you change phones or delete the app: your groups, streak, theme, calories and water.";
+"محفوظ بأبل ✓ لو حذفت التطبيق أو غيرت جوالك، سجل دخول بأبل ويرجع لك كل شي." = "Saved with Apple ✓ If you delete the app or change phones, sign in with Apple and everything comes back.";
+"تقدر تحذف حسابك وكل بياناته من السيرفر، وتطلع من كل القروبات." = "You can delete your account and all its data from the server, and leave every group.";
+"تطلع خطواتك مباشرة على شاشة القفل وأنت تمشي." = "Shows your steps live on the lock screen while you walk.";

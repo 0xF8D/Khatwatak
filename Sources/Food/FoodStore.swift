@@ -160,6 +160,17 @@ final class FoodStore: ObservableObject {
         profile = p.profile
     }
 
+    /// بعد استرجاع النسخة الاحتياطية
+    func reload() {
+        guard let data = try? Data(contentsOf: url),
+              let p = try? JSONDecoder().decode(Payload.self, from: data) else { return }
+        let cutoff = Date().addingTimeInterval(-90 * 24 * 3600)
+        ingredients = p.ingredients
+        recipes = p.recipes
+        log = p.log.filter { $0.date > cutoff }
+        profile = p.profile
+    }
+
     private func save() {
         let p = Payload(ingredients: ingredients, recipes: recipes, log: log, profile: profile)
         guard let data = try? JSONEncoder().encode(p) else { return }
