@@ -119,6 +119,8 @@ struct RootView: View {
         // الثيم تغير: نعيد بناء الواجهة بالألوان الجديدة
         .id(theme.current)
         .overlay { CelebrationHost() }
+        // ملخص السنة: يطلع يوم ١ يناير أول ما تفتح التطبيق
+        .overlay { YearRecapHost(ready: !splash && !showOnboarding && !locked) }
         // تحديث إجباري: التطبيق يتغبش وراه ويوقف
         .blur(radius: locked ? 18 : 0)
         .allowsHitTesting(!locked)
@@ -134,6 +136,7 @@ struct RootView: View {
         .task {
             try? await Task.sleep(nanoseconds: 1_300_000_000)
             withAnimation(.easeOut(duration: 0.35)) { splash = false }
+            YearRecap.scheduleNotification()
             if !Onboarding.accepted { showOnboarding = true }
         }
         .sheet(isPresented: $community.showPioneer) {

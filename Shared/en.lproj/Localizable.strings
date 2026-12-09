@@ -793,3 +793,18 @@
 "جم" = "g";
 "بروتين %1$@ · كارب %2$@ · دهون %3$@ جم" = "Protein %1$@ · Carbs %2$@ · Fat %3$@ g";
 "لو حذفت التطبيق أو غيرت جوالك، سجل دخول ويرجع لك كل شي" = "If you delete the app or change phones, sign in and everything comes back";
+
+/* Year recap */
+"ملخص سنتك جاهز 🎆" = "Your year recap is ready 🎆";
+"افتح خطوتك وشوف كم مشيت السنة اللي فاتت، وشاركها مع أخوياك" = "Open Khatwatak to see how much you walked last year, and share it with friends";
+"كأنك مشيت الرياض ← جدة %1$@ مرة" = "Like walking Riyadh → Jeddah %1$@ times";
+"%1$@٪ من طريق الرياض ← جدة" = "%1$@%% of the way from Riyadh to Jeddah";
+"ملخص السنة 🎆" = "Year recap 🎆";
+"خطوة في سنة" = "steps this year";
+"مشيتها تقريبًا" = "walked, roughly";
+"أفضل شهر" = "Best month";
+"ملخص سنتي في خطوتك" = "My year on Khatwatak";
+"سكّر" = "Close";
+"سنتك في خطوتك 🎆" = "Your year on Khatwatak 🎆";
+"ملخص سنتك %1$@" = "Your %1$@ recap";
+"كم مشيت السنة كلها؟ شوف وشارك" = "How far did you walk this year? See and share";

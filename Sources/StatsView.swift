@@ -22,6 +22,7 @@ struct StatsView: View {
     @EnvironmentObject var health: HealthStore
     @EnvironmentObject var settings: AppSettings
     @ObservedObject private var plus = PlusStore.shared
+    @EnvironmentObject var friends: FriendStore
     @State private var mode: StatsMode = .week
     @State private var offset = 0
     @State private var pickedDay = Date()
@@ -41,6 +42,13 @@ struct StatsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     ScreenTitle(title: L("أرقامي"))
+
+                    if YearRecap.isRecapDay() {
+                        YearRecapButton(year: YearRecap.recapYear())
+                    } else if friends.isAdmin {
+                        // للأدمن بس: تجربة ملخص السنة الحالية قبل ١ يناير
+                        YearRecapButton(year: AppCalendar.local.component(.year, from: Date()))
+                    }
 
                     MonthRecapButton()
 
