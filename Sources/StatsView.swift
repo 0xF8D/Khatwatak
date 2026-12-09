@@ -10,10 +10,10 @@ enum StatsMode: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .day: return L("يوم")
+        case .day: return AppLang.isArabic ? "يوم" : "Day"
         case .week: return L("أسبوع")
         case .month: return L("شهر")
-        case .year: return L("سنة")
+        case .year: return AppLang.isArabic ? "سنة" : "Year"
         }
     }
 }
