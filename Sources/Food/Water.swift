@@ -117,6 +117,7 @@ final class WaterStore: ObservableObject {
         if let data = try? JSONEncoder().encode(log) {
             d.set(data, forKey: logKey)
         }
+        WatchSync.shared.push()
     }
 
     static func key(for date: Date) -> String { keyFormatter.string(from: date) }

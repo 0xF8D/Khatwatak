@@ -124,6 +124,7 @@ extension FriendStore {
         guard let g = list.first(where: { $0.code == selectedCode }) ?? list.first else {
             GroupSnapshot(plus: plus, groupName: "", myRank: 0, count: 0, mySteps: 0, aheadName: nil, gap: 0,
                           behindName: nil, behindGap: 0, updated: Date()).save()
+            WatchSync.shared.setGroup(name: "", ranks: [])
             return
         }
         let totals = todayTotals(g)
@@ -138,6 +139,9 @@ extension FriendStore {
                                  aheadName: ahead?.name, gap: max((ahead?.total ?? mine) - mine + 1, 0),
                                  behindName: behind?.name, behindGap: max(mine - (behind?.total ?? mine), 0),
                                  updated: Date())
+        WatchSync.shared.setGroup(name: g.name, ranks: ranked.prefix(10).enumerated().map { i, r in
+            WatchRankItem(name: r.name, steps: r.total, me: r.id == myID, rank: i + 1)
+        })
         let old = GroupSnapshot.load()
         snap.save()
         if old?.myRank != snap.myRank || old?.gap != snap.gap || old?.plus != snap.plus || old?.groupName != snap.groupName {

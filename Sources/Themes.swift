@@ -26,6 +26,7 @@ final class ThemeStore: ObservableObject {
         applyUIKit()
         withAnimation(.easeInOut(duration: 0.3)) { current = t }
         WidgetCenter.shared.reloadAllTimelines()
+        WatchSync.shared.push()
         Haptics.tap()
         AppIconSwitcher.apply()
     }

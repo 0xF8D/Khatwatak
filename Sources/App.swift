@@ -19,6 +19,7 @@ struct DarbakApp: App {
         ThemeStore.shared.applyUIKit()
         // التحديث بالخلفية: لازم يتسجل أول ما يشتغل التطبيق
         BackgroundSync.shared.launch()
+        WatchSync.shared.activate()
     }
 
     var body: some Scene {
@@ -48,6 +49,7 @@ struct DarbakApp: App {
                         Task { await friends.sync(force: true) }
                         RemoteConfig.shared.refresh()
                         WaterStore.shared.refreshDay()
+                        WatchSync.shared.push()
                     }
                     if new == .background {
                         health.pushWidget(force: true)

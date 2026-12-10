@@ -734,6 +734,7 @@ final class HealthStore: ObservableObject {
         snapshot().save()
         WidgetCenter.shared.reloadAllTimelines()
         Reminder.reschedule(steps: s, goal: settings.goal)
+        WatchSync.shared.push()
     }
 
     func snapshot() -> StepsSnapshot {

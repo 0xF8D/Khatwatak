@@ -24,7 +24,7 @@ enum FoodLookup {
               let url = URL(string: "https://world.openfoodfacts.org/api/v2/product/\(digits).json?fields=product_name,product_name_ar,product_name_en,brands,nutriments,nutrition_data_per,quantity")
         else { throw Failure.notFound }
         var req = URLRequest(url: url, timeoutInterval: 15)
-        req.setValue("Khatwatak-iOS/6.2", forHTTPHeaderField: "User-Agent")
+        req.setValue("Khatwatak-iOS/6.3", forHTTPHeaderField: "User-Agent")
         let data: Data
         do {
             (data, _) = try await URLSession.shared.data(for: req)
