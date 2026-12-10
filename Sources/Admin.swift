@@ -84,6 +84,8 @@ struct AdminView: View {
     @State private var deleteUser: AdminStats.User?
     @State private var adminTarget: AdminStats.User?
     @State private var toast: String?
+    /// صاحب التطبيق (يتحدد في السيرفر): هو بس يشوف زر مسح السجل
+    @State private var owner = false
 
     private static let relative: RelativeDateTimeFormatter = {
         let f = RelativeDateTimeFormatter()
@@ -113,30 +115,37 @@ struct AdminView: View {
                                 } else {
                                     notice("شغّل ملف supabase/v9.sql عشان تطلع «أرباحي»")
                                 }
+                                if let e = extras {
+                                    PlusAdminCard(extras: e, act: act)
+                                }
+                                PreviewFreeCard()
+                                if let m = more, !(m.money.plusStrict ?? false) {
+                                    // تختفي أول ما تتشغل: بعدها حماية بلس شغالة دايم
+                                    PlusStrictAdminCard(more: m, act: act)
+                                }
                             case 6:
                                 if let m = more {
-                                    AdminLogList(log: m.log)
+                                    AdminLogList(log: m.log, owner: owner, clear: clearLog)
                                 } else {
                                     notice("شغّل ملف supabase/v9.sql عشان يشتغل السجل")
                                 }
-                            case 1:
-                                PreviewFreeCard()
+                            case 7:
                                 BroadcastAdminCard(act: act)
-                                if let m = more {
-                                    MaintenanceAdminCard(more: m, act: act)
-                                    PlusStrictAdminCard(more: m, act: act)
-                                }
-                                updateCard(s)
                                 announceCard
+                            case 8:
                                 if let e = extras {
-                                    PlusAdminCard(extras: e, act: act)
                                     ChallengesAdminCard(extras: e, act: act)
                                 } else {
-                                    notice("شغّل ملف supabase/v5.sql عشان تطلع إعدادات بلس والتحديات")
+                                    notice("شغّل ملف supabase/v5.sql عشان تطلع التحديات")
                                 }
                                 if let m = more {
                                     SpecialChallengeAdminCard(more: m, act: act)
                                 }
+                            case 9:
+                                if let m = more {
+                                    MaintenanceAdminCard(more: m, act: act)
+                                }
+                                updateCard(s)
                             case 2: usersList(s)
                             case 3:
                                 if let m = more { TopGroupsAdminCard(groups: m.topGroups) }
@@ -246,6 +255,9 @@ struct AdminView: View {
             if let m = try? await friends.adminCall("darbak_admin_more") {
                 more = try? JSONDecoder().decode(AdminMore.self, from: m)
             }
+            if let o = try? await friends.adminCall("darbak_admin_is_owner") {
+                owner = String(decoding: o, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines) == "true"
+            }
             error = nil
             if !filled {
                 filled = true
@@ -275,11 +287,23 @@ struct AdminView: View {
         }
     }
 
+    /// مسح السجل كامل (لصاحب التطبيق بس، وما ينكتب في السجل)
+    private func clearLog() async {
+        do {
+            _ = try await friends.adminCall("darbak_admin_clear_log")
+            toast = "انمسح السجل"
+            Haptics.success()
+            await load()
+        } catch {
+            toast = Cloud.message(for: error)
+        }
+    }
+
     // MARK: - الأقسام
 
     private let tabs: [(Int, String, String)] = [
-        (0, "نظرة عامة", "chart.bar.fill"), (5, "أرباحي", "dollarsign.circle.fill"), (1, "التحكم", "slider.horizontal.3"),
-        (2, "الناس", "person.2.fill"), (3, "القروبات", "person.3.fill"), (4, "البلاغات", "flag.fill"), (6, "السجل", "clock.fill")
+        (0, "نظرة عامة", "chart.bar.fill"), (5, "أرباحي", "dollarsign.circle.fill"), (7, "الإشعارات", "bell.fill"),
+        (8, "التحديات", "trophy.fill"), (9, "الصيانة", "wrench.and.screwdriver.fill"), (2, "الناس", "person.2.fill"), (3, "القروبات", "person.3.fill"), (4, "البلاغات", "flag.fill"), (6, "السجل", "clock.fill")
     ]
 
     private var tabBar: some View {

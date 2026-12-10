@@ -409,9 +409,6 @@ struct SettingsView: View {
                     Text(L("لوحة الأدمن"))
                         .font(.system(size: 15, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
-                    Text(L("الإحصائيات، التحديث الإجباري، رسالة للكل، الناس والمجموعات"))
-                        .font(.system(size: 12, design: .rounded))
-                        .foregroundStyle(Palette.text2)
                 }
                 Spacer()
                 Image(systemName: "chevron.forward")

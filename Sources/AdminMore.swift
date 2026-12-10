@@ -93,20 +93,26 @@ struct EarningsAdminView: View {
 
     enum Period: Int, CaseIterable { case today, week, month, all }
     @State private var period: Period = .month
-    @State private var showSandbox = false
+    @ObservedObject private var plus = PlusStore.shared
 
-    @State private var regular = ""
-    @State private var offer = ""
-    @State private var vat = ""
-    @State private var fee = ""
-    @State private var filled = false
+    /// الضريبة وعمولة أبل ثابتة
+    private static let vat = 15.0
+    private static let fee = 15.0
 
     private var m: AdminMore.Money { more.money }
 
+    /// السعر من أبل (StoreKit)، ولو ما وصل ناخذ المحفوظ في السيرفر
+    private func price(_ id: String, _ fallback: Double) -> Double {
+        guard let p = plus.products[id] else { return fallback }
+        return NSDecimalNumber(decimal: p.price).doubleValue
+    }
+    private var regularPrice: Double { price(PlusStore.regularID, m.regular) }
+    private var offerPrice: Double { price(PlusStore.offerID, m.offer) }
+
     /// الصافي من عملية وحدة: نشيل الضريبة من السعر، وبعدها عمولة أبل
     private func net(_ price: Double) -> Double {
-        let noVat = price / (1 + m.vat / 100)
-        return noVat * (1 - m.fee / 100)
+        let noVat = price / (1 + Self.vat / 100)
+        return noVat * (1 - Self.fee / 100)
     }
 
     private func inPeriod(_ day: String) -> Bool {
@@ -122,13 +128,15 @@ struct EarningsAdminView: View {
     }
 
     var body: some View {
-        let list = more.purchases.filter { (showSandbox || !($0.sandbox ?? false)) && inPeriod($0.day) }
-        let reg = list.filter { $0.product == "com.f8d.steps.plus" }.count
-        let off = list.filter { $0.product == "com.f8d.steps.plus.offer" }.count
-        let gross = Double(reg) * m.regular + Double(off) * m.offer
-        let netTotal = Double(reg) * net(m.regular) + Double(off) * net(m.offer)
-        let byDay = Dictionary(grouping: more.purchases.filter { showSandbox || !($0.sandbox ?? false) }, by: \.day)
-            .mapValues { ps in ps.reduce(0.0) { $0 + net($1.product == "com.f8d.steps.plus" ? m.regular : m.offer) } }
+        // مشتريات التجربة (TestFlight) ما تنحسب أبد
+        let real = more.purchases.filter { !($0.sandbox ?? false) }
+        let list = real.filter { inPeriod($0.day) }
+        let reg = list.filter { $0.product == PlusStore.regularID }.count
+        let off = list.filter { $0.product == PlusStore.offerID }.count
+        let gross = Double(reg) * regularPrice + Double(off) * offerPrice
+        let netTotal = Double(reg) * net(regularPrice) + Double(off) * net(offerPrice)
+        let byDay = Dictionary(grouping: real, by: \.day)
+            .mapValues { ps in ps.reduce(0.0) { $0 + net($1.product == PlusStore.regularID ? regularPrice : offerPrice) } }
         let best = byDay.max { $0.value < $1.value }
 
         VStack(alignment: .leading, spacing: 14) {
@@ -157,8 +165,8 @@ struct EarningsAdminView: View {
             .glassCard(tint: Palette.green)
 
             HStack(spacing: 12) {
-                countTile("العادي", reg, sar(m.regular), Palette.gold)
-                countTile("العرض", off, sar(m.offer), Palette.pink)
+                countTile("العادي", reg, sar(regularPrice), Palette.gold)
+                countTile("العرض", off, sar(offerPrice), Palette.pink)
             }
 
             if let best {
@@ -175,57 +183,12 @@ struct EarningsAdminView: View {
                 .glassCard(radius: 16)
             }
 
-            Toggle(isOn: $showSandbox) {
-                Text("احسب مشتريات التجربة (TestFlight)")
-                    .font(.system(size: 13, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white)
-            }
-            .tint(Palette.cyan)
-
-            VStack(alignment: .leading, spacing: 10) {
-                Label("الأسعار والخصومات", systemImage: "percent")
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
-                HStack(spacing: 10) {
-                    InputField(title: "السعر العادي", text: $regular, placeholder: "29.99")
-                    InputField(title: "سعر العرض", text: $offer, placeholder: "19.99")
-                }
-                HStack(spacing: 10) {
-                    InputField(title: "الضريبة ٪", text: $vat, placeholder: "15")
-                    InputField(title: "عمولة أبل ٪", text: $fee, placeholder: "15")
-                }
-                Text("الصافي = السعر ÷ (١ + الضريبة) × (١ − العمولة). العادي يوصلك \(sar(net(m.regular))) والعرض \(sar(net(m.offer))). الأسعار هنا للحساب بس، السعر الحقيقي يتغير من App Store Connect.")
-                    .font(.system(size: 11, design: .rounded))
-                    .foregroundStyle(Palette.text3)
-                    .fixedSize(horizontal: false, vertical: true)
-                Button {
-                    hideKeyboard()
-                    Task {
-                        await act("darbak_admin_set_money", [
-                            "p_regular": Double(regular) ?? m.regular, "p_offer": Double(offer) ?? m.offer,
-                            "p_vat": Double(vat) ?? m.vat, "p_fee": Double(fee) ?? m.fee
-                        ], "انحفظت الأسعار")
-                    }
-                } label: {
-                    Label("حفظ", systemImage: "checkmark")
-                }
-                .buttonStyle(SoftButtonStyle(color: Palette.green))
-            }
-            .padding(16)
-            .glassCard()
-
-            Text("الأرقام تقديرية من سجل التطبيق. الرسمي في App Store Connect ← Payments and Financial Reports.")
+            Text("الأرقام تقديرية: السعر من أبل، ناقص ضريبة ١٥٪ وعمولة أبل ١٥٪. الرسمي في App Store Connect ← Payments and Financial Reports.")
                 .font(.system(size: 11, design: .rounded))
                 .foregroundStyle(Palette.text3)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .onAppear {
-            guard !filled else { return }
-            filled = true
-            regular = String(m.regular)
-            offer = String(m.offer)
-            vat = String(Int(m.vat))
-            fee = String(Int(m.fee))
-        }
+        .task { if plus.products.isEmpty { await plus.loadProducts() } }
     }
 
     private func countTile(_ title: String, _ n: Int, _ price: String, _ c: Color) -> some View {
@@ -394,6 +357,9 @@ struct TopGroupsAdminCard: View {
 
 struct AdminLogList: View {
     let log: [AdminMore.Log]
+    var owner = false
+    var clear: () async -> Void = {}
+    @State private var confirm = false
 
     private static let relative: RelativeDateTimeFormatter = {
         let f = RelativeDateTimeFormatter()
@@ -404,9 +370,24 @@ struct AdminLogList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("آخر ١٠٠ تغيير في اللوحة")
-                .font(.system(size: 12, design: .rounded))
-                .foregroundStyle(Palette.text3)
+            HStack {
+                Text("آخر ١٠٠ تغيير في اللوحة (ينمسح تلقائي بعد ٩٠ يوم)")
+                    .font(.system(size: 12, design: .rounded))
+                    .foregroundStyle(Palette.text3)
+                Spacer()
+                if owner && !log.isEmpty {
+                    Button {
+                        confirm = true
+                    } label: {
+                        Image(systemName: "trash.fill")
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundStyle(Color(hex: 0xFF5A6E))
+                            .padding(9)
+                            .background(Color(hex: 0xFF5A6E).opacity(0.14), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
             if log.isEmpty {
                 Text("ما فيه تغييرات للحين")
                     .font(.system(size: 13, design: .rounded))
@@ -429,6 +410,10 @@ struct AdminLogList: View {
                 .padding(12)
                 .glassCard(radius: 14)
             }
+        }
+        .confirmationDialog("تمسح كل السجل؟ ما يرجع", isPresented: $confirm, titleVisibility: .visible) {
+            Button("امسح السجل", role: .destructive) { Task { await clear() } }
+            Button("إلغاء", role: .cancel) {}
         }
     }
 }
@@ -544,9 +529,9 @@ struct BroadcastAdminCard: View {
                 .fixedSize(horizontal: false, vertical: true)
             Picker("", selection: $audience) {
                 Text("الكل \(Fmt.num(count("news")))").tag("all")
-                Text("بلس \(Fmt.num(count("plus")))").tag("plus")
-                Text("عربي \(Fmt.num(count("ar")))").tag("ar")
-                Text("English \(Fmt.num(count("en")))").tag("en")
+                Text("بلس").tag("plus")
+                Text("عربي").tag("ar")
+                Text("English").tag("en")
             }
             .pickerStyle(.segmented)
             InputField(title: "العنوان", text: $title, placeholder: "تحدي اليوم الوطني بدأ 🇸🇦")

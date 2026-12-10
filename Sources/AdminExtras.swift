@@ -37,37 +37,28 @@ typealias AdminAction = (_ fn: String, _ params: [String: Any], _ done: String) 
 struct PlusAdminCard: View {
     let extras: AdminExtras
     let act: AdminAction
+    @ObservedObject private var plus = PlusStore.shared
     @State private var offer = false
-    @State private var text = ""
-    @State private var store = ""
     @State private var filled = false
+
+    static let storeURL = "https://apps.apple.com/app/id6843094908"
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Label("سعر بلس", systemImage: "crown.fill")
                 .font(.system(size: 16, weight: .bold, design: .rounded))
                 .foregroundStyle(.white)
-            Text("الأسعار نفسها تتحدد في App Store Connect: منتج عادي (com.f8d.steps.plus) ومنتج عرض (com.f8d.steps.plus.offer). من هنا تختار أي واحد يطلع للناس.")
-                .font(.system(size: 12, design: .rounded))
-                .foregroundStyle(Palette.text2)
-                .fixedSize(horizontal: false, vertical: true)
-            Toggle(isOn: $offer) {
-                Text("شغّل سعر العرض")
-                    .font(.system(size: 14, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white)
-            }
-            .tint(Palette.gold)
-            InputField(title: "نص العرض (يطلع فوق السعر)", text: $text, placeholder: "مثلا: عرض الإطلاق 🔥")
-            InputField(title: "رابط التطبيق في الآب ستور (للتحديث)", text: $store, placeholder: "https://apps.apple.com/app/id...")
+            option(false, "العادي", "السعر الأساسي", plus.products[PlusStore.regularID]?.displayPrice)
+            option(true, "العرض 🔥", "يطلع للناس بداله", plus.products[PlusStore.offerID]?.displayPrice)
             Button {
-                hideKeyboard()
                 Task {
+                    // نص العرض يبقى مثل ما هو، ورابط المتجر دايم رابط التطبيق
                     await act("darbak_admin_set_plus_offer",
-                              ["p_offer": offer, "p_text": text, "p_store": store],
-                              offer ? "شغّلت العرض" : "انحفظ")
+                              ["p_offer": offer, "p_text": extras.plusOfferText ?? "", "p_store": Self.storeURL],
+                              offer ? "صار سعر العرض 🔥" : "رجع السعر العادي")
                 }
             } label: {
-                Label("حفظ", systemImage: "checkmark")
+                Text("احفظ").frame(maxWidth: .infinity)
             }
             .buttonStyle(NeonButtonStyle(colors: [Palette.gold, Palette.orange]))
         }
@@ -77,9 +68,38 @@ struct PlusAdminCard: View {
             guard !filled else { return }
             filled = true
             offer = extras.plusOffer ?? false
-            text = extras.plusOfferText ?? ""
-            store = extras.storeUrl ?? ""
         }
+        .task { if plus.products.isEmpty { await plus.loadProducts() } }
+    }
+
+    private func option(_ value: Bool, _ title: String, _ sub: String, _ price: String?) -> some View {
+        let on = offer == value
+        return Button {
+            Haptics.tap()
+            offer = value
+        } label: {
+            HStack(spacing: 12) {
+                Circle()
+                    .strokeBorder(on ? Palette.gold : Color.white.opacity(0.35), lineWidth: on ? 7 : 2)
+                    .frame(width: 22, height: 22)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.system(size: 15, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+                    Text(on && value ? "يطلع للناس الحين" : sub)
+                        .font(.system(size: 12, design: .rounded))
+                        .foregroundStyle(Palette.text2)
+                }
+                Spacer(minLength: 8)
+                Text(price ?? "—")
+                    .font(.system(size: 19, weight: .heavy, design: .rounded))
+                    .foregroundStyle(on ? Palette.gold : .white)
+            }
+            .padding(14)
+            .background(RoundedRectangle(cornerRadius: 16).fill(on ? Palette.gold.opacity(0.12) : Color.white.opacity(0.04)))
+            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(on ? Palette.gold : Color.white.opacity(0.1), lineWidth: 1.5))
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -270,15 +290,9 @@ struct PreviewFreeCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Toggle(isOn: $plus.previewFree) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("👀 شوف التطبيق كغير مشترك")
-                        .font(.system(size: 15, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
-                    Text("يقفل عليك ميزات بلس عشان تشوف وش يشوف المجاني. طفّه ويرجع لك بلس.")
-                        .font(.system(size: 12, design: .rounded))
-                        .foregroundStyle(Palette.text2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                Text("👀 شوف التطبيق كغير مشترك")
+                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
             }
             .tint(Palette.gold)
         }
