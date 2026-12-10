@@ -4,10 +4,11 @@ options:
   developmentLanguage: ar
   deploymentTarget:
     iOS: "16.2"
+    watchOS: "10.0"
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "5.9"
+    MARKETING_VERSION: "6.3"
     CURRENT_PROJECT_VERSION: "40"
     TARGETED_DEVICE_FAMILY: "1"
 targets:
@@ -20,6 +21,8 @@ targets:
     dependencies:
       - target: DarbakWidget
         embed: true
+      - target: KhatwatakWatch
+        embed: true
     settings:
       base:
         PRODUCT_NAME: Darbak
@@ -27,6 +30,8 @@ targets:
         PRODUCT_MODULE_NAME: Darbak
         PRODUCT_BUNDLE_IDENTIFIER: com.f8d.steps
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-Night AppIcon-Gold AppIcon-Ruby AppIcon-Emerald"
+        ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
     info:
       path: Config/Info.plist
       properties:
@@ -60,12 +65,14 @@ targets:
         NSHealthShareUsageDescription: "خطوتك يقرأ خطواتك ومسافتك وسعراتك والطوابق من الصحة (الجوال والساعة) عشان يحسب مستواك وتحدياتك ودروعك. لو دخلت قروب، ينرسل له مجموع خطواتك اليومي بس."
         NSHealthUpdateUsageDescription: "خطوتك ما يكتب ولا يعدل أي شي في الصحة، يقرأ بس خطواتك ومسافتك وسعراتك والطوابق عشان يحسب مستواك وتحدياتك."
         NSMotionUsageDescription: "خطوتك يستخدم عداد خطوات الجوال عشان يحدث خطواتك مباشرة وأنت تمشي."
+        NSCameraUsageDescription: "خطوتك يستخدم الكاميرا بس لما تصور باركود منتج، عشان يجيب لك سعراته وبروتينه وكاربه ودهونه."
     entitlements:
       path: Config/Darbak.entitlements
       properties:
         com.apple.developer.healthkit: true
         com.apple.developer.healthkit.access: []
         com.apple.developer.healthkit.background-delivery: true
+        aps-environment: development
         com.apple.developer.applesignin:
           - Default
         com.apple.security.application-groups:
@@ -99,9 +106,76 @@ targets:
         com.apple.security.application-groups:
           - group.com.f8d.steps
 
+  KhatwatakWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - WatchApp
+      - WatchShared
+    dependencies:
+      - target: KhatwatakWatchWidget
+        embed: true
+    settings:
+      base:
+        PRODUCT_NAME: KhatwatakWatch
+        PRODUCT_BUNDLE_IDENTIFIER: com.f8d.steps.watchkitapp
+        TARGETED_DEVICE_FAMILY: "4"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SKIP_INSTALL: YES
+    info:
+      path: Config/Watch-Info.plist
+      properties:
+        CFBundleDisplayName: "خطوتك"
+        CFBundleDevelopmentRegion: ar
+        CFBundleLocalizations: [ar, en]
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: com.f8d.steps
+        NSHealthShareUsageDescription: "خطوتك يقرأ خطواتك ومسافتك وسعراتك والطوابق من الصحة عشان يعرضها لك على الساعة."
+        NSHealthUpdateUsageDescription: "خطوتك ما يكتب ولا يعدل أي شي في الصحة."
+    entitlements:
+      path: Config/KhatwatakWatch.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
+        com.apple.developer.healthkit.background-delivery: true
+        com.apple.security.application-groups:
+          - group.com.f8d.steps
+
+  KhatwatakWatchWidget:
+    type: app-extension
+    platform: watchOS
+    sources:
+      - WatchWidget
+      - WatchShared
+    settings:
+      base:
+        PRODUCT_NAME: KhatwatakWatchWidget
+        PRODUCT_BUNDLE_IDENTIFIER: com.f8d.steps.watchkitapp.widget
+        TARGETED_DEVICE_FAMILY: "4"
+        SKIP_INSTALL: YES
+    info:
+      path: Config/WatchWidget-Info.plist
+      properties:
+        CFBundleDisplayName: "خطوتك"
+        CFBundleDevelopmentRegion: ar
+        CFBundleLocalizations: [ar, en]
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Config/KhatwatakWatchWidget.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.f8d.steps
+
 schemes:
   Darbak:
     build:
       targets:
         Darbak: all
         DarbakWidget: all
+        KhatwatakWatch: all
+        KhatwatakWatchWidget: all

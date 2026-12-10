@@ -80,9 +80,31 @@ final class PlusStore: ObservableObject {
         for await result in Transaction.currentEntitlements {
             if case .verified(let t) = result, Self.ids.contains(t.productID), t.revocationDate == nil {
                 has = true
+                Self.log(t)
+                PlusVerifier.send(jws: result.jwsRepresentation, tx: String(t.originalID))
             }
         }
         await MainActor.run { self.setPurchased(has) }
+    }
+
+    /// نسجل الشراء في السيرفر مرة وحدة (عشان «أرباحي» في لوحة الأدمن)
+    static func log(_ t: StoreKit.Transaction) {
+        let tx = String(t.originalID)
+        let d = UserDefaults.standard
+        var done = Set(d.stringArray(forKey: "loggedPurchases") ?? [])
+        guard !done.contains(tx), Cloud.isConfigured else { return }
+        let f = FriendStore.shared
+        var env = "production"
+        if #available(iOS 16.0, *) { env = t.environment.rawValue }
+        let params: [String: Any] = ["p_tx": tx, "p_product": t.productID,
+                                     "p_date": t.originalPurchaseDate.timeIntervalSince1970, "p_env": env]
+        Task {
+            do {
+                _ = try await Cloud.call("darbak_log_purchase", f.auth().merging(params) { _, n in n })
+                done.insert(tx)
+                d.set(Array(done), forKey: "loggedPurchases")
+            } catch {}
+        }
     }
 
     func buy() async {
@@ -101,6 +123,8 @@ final class PlusStore: ObservableObject {
             case .success(let v):
                 if case .verified(let t) = v {
                     await t.finish()
+                    Self.log(t)
+                    PlusVerifier.send(jws: v.jwsRepresentation, tx: String(t.originalID))
                     await MainActor.run {
                         self.setPurchased(true)
                         Haptics.success()

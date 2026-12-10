@@ -379,6 +379,12 @@ struct IngredientsSection: View {
                         Text(L("%1$@ %2$@ = %3$@ سعرة", "\(Num.string(ing.refAmount))", "\(ing.unit.title)", "\(Fmt.num(ing.refKcal))"))
                             .font(.system(size: 13, design: .rounded))
                             .foregroundStyle(Palette.orange)
+                        if ing.hasMacros {
+                            Text(L("بروتين %1$@ · كارب %2$@ · دهون %3$@ جم",
+                                   Num.string(ing.refProtein ?? 0), Num.string(ing.refCarbs ?? 0), Num.string(ing.refFat ?? 0)))
+                                .font(.system(size: 12, design: .rounded))
+                                .foregroundStyle(Palette.text2)
+                        }
                     }
                     Spacer()
                     Button {

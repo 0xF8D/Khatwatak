@@ -94,6 +94,10 @@ struct GroupMember: Codable, Identifiable, Equatable {
     var plus: Bool? = nil
     var role: String? = nil
     var streak: Int? = nil
+    /// رقمه في «أول ٥٠»
+    var pioneer: Int? = nil
+    /// مفعّل «إخفاء ظهوري»
+    var hidden: Bool? = nil
 
     var updatedAt: Date { Date(timeIntervalSince1970: updated) }
     var isPlus: Bool { plus ?? false }
@@ -218,6 +222,27 @@ final class FriendStore: ObservableObject {
     @Published var consented: Bool {
         didSet { d.set(consented, forKey: "shareConsent") }
     }
+    /// إخفاء ظهوري: اللي معك ما يشوفون «آخر تحديث» ولا «متصل»
+    @Published private(set) var hideSeen: Bool = UserDefaults.standard.bool(forKey: "hideSeen")
+
+    func setHideSeen(_ on: Bool) {
+        hideSeen = on
+        d.set(on, forKey: "hideSeen")
+        d.set(true, forKey: "hideSeenDirty")
+        pushHideSeen()
+    }
+
+    /// يرسل الإعداد للسيرفر (ويعيد المحاولة مع المزامنة لو فشل)
+    func pushHideSeen() {
+        guard d.bool(forKey: "hideSeenDirty"), Cloud.isConfigured, consented, hasName else { return }
+        let on = hideSeen
+        Task {
+            do {
+                _ = try await Cloud.call("darbak_set_hidden", auth().merging(["p_on": on]) { _, n in n })
+                await MainActor.run { if self.hideSeen == on { self.d.set(false, forKey: "hideSeenDirty") } }
+            } catch {}
+        }
+    }
     private var timer: Timer?
     private var syncing = false
     private var dirty = true
@@ -233,7 +258,15 @@ final class FriendStore: ObservableObject {
     private var lastDailyFull = Date.distantPast
 
     init() {
-        name = d.string(forKey: "profileName") ?? ""
+        let saved = (d.string(forKey: "profileName") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if saved.isEmpty {
+            // اسم تلقائي أول مرة (Walker1234)، ويقدر يغيره من الإعدادات
+            let auto = Self.autoName()
+            d.set(auto, forKey: "profileName")
+            name = auto
+        } else {
+            name = saved
+        }
         emoji = d.string(forKey: "profileEmoji") ?? "🦁"
         consented = d.bool(forKey: "shareConsent")
         selectedCode = d.string(forKey: "selectedGroup")
@@ -262,6 +295,39 @@ final class FriendStore: ObservableObject {
     }
 
     var hasName: Bool { !trimmedName.isEmpty }
+
+    static func autoName() -> String { "Walker" + String(Int.random(in: 1000...9999)) }
+
+    /// تغيير الاسم من الإعدادات: السيرفر يتأكد إنه مو مأخوذ (وأقل شي ٣ حروف).
+    /// يرجع رسالة الخطأ، أو nil لو انحفظ.
+    func setName(_ raw: String) async -> String? {
+        let n = String(raw.trimmingCharacters(in: .whitespacesAndNewlines).prefix(24))
+        guard n.count >= 3 else { return L("الاسم لازم ٣ حروف أو أكثر") }
+        if n == trimmedName { return nil }
+        guard Cloud.isConfigured, consented else {
+            await MainActor.run { self.name = n }
+            return nil
+        }
+        do {
+            let data = try await Cloud.call("darbak_set_name", auth().merging(["p_name": n]) { _, new in new })
+            let r = (try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)) as? String ?? ""
+            switch r {
+            case "ok":
+                await MainActor.run { self.name = n }
+                return nil
+            case "taken": return L("الاسم مأخوذ، جرب غيره")
+            case "short": return L("الاسم لازم ٣ حروف أو أكثر")
+            default: return L("ما قدرنا نحفظ الاسم، جرب مرة ثانية")
+            }
+        } catch {
+            // السيرفر القديم (بدون v10) ما عنده الدالة: نحفظه عادي
+            if let code = (error as? Cloud.Failure)?.code, code.contains("darbak_set_name") || code.hasPrefix("http_404") {
+                await MainActor.run { self.name = n }
+                return nil
+            }
+            return L("ما قدرنا نحفظ الاسم، تأكد من النت وجرب مرة ثانية")
+        }
+    }
 
     func isOwner(_ g: CloudGroup) -> Bool { g.owner.lowercased() == myID }
 
@@ -317,6 +383,7 @@ final class FriendStore: ObservableObject {
     /// يرسل خطواتك واسمك، ويجيب آخر أرقام القروبات
     func sync(force: Bool = false) async {
         guard Cloud.isConfigured else { return }
+        await pullRename()
         let plan: (Bool, Data)? = await MainActor.run {
             guard self.hasName, self.consented, !self.syncing else { return nil }
             self.syncing = true
@@ -331,7 +398,10 @@ final class FriendStore: ObservableObject {
                 await MainActor.run {
                     self.lastPush = Date()
                     self.dirty = false
+                    self.pushHideSeen()
+                    PushManager.shared.sendIfNeeded()
                 }
+                Task { await AccountBackup.uploadIfNeeded() }
             }
             try await refreshGroups()
             await checkNudges()
@@ -344,6 +414,21 @@ final class FriendStore: ObservableObject {
             await MainActor.run { self.offline = isOffline }
         }
         await MainActor.run { self.syncing = false }
+    }
+
+    /// الأدمن غيّر اسمك؟ ناخذ الاسم الجديد قبل ما نرسل القديم (كل ٥ دقايق)
+    private var lastNameCheck = Date.distantPast
+    private func pullRename() async {
+        guard consented, hasName, Date().timeIntervalSince(lastNameCheck) > 5 * 60 else { return }
+        lastNameCheck = Date()
+        guard let data = try? await Cloud.call("darbak_my_name", auth()),
+              let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let at = (obj["renamedAt"] as? NSNumber)?.doubleValue, at > d.double(forKey: "renamedSeen"),
+              let newName = obj["name"] as? String, !newName.isEmpty else { return }
+        await MainActor.run {
+            self.d.set(at, forKey: "renamedSeen")
+            if newName != self.trimmedName { self.name = newName }
+        }
     }
 
     /// التطبيق انقفل: نرسل آخر خطواتك قبل ما iOS يوقفه (ياخذ ثواني)

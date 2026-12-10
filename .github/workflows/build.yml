@@ -34,7 +34,7 @@ jobs:
 
       - name: Build (unsigned)
         run: |
-          xcodebuild -project Darbak.xcodeproj -scheme Darbak -configuration Release             -sdk iphoneos -derivedDataPath build             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""             > build.log 2>&1 || { grep -E "error:" build.log | head -80; tail -40 build.log; exit 1; }
+          xcodebuild -project Darbak.xcodeproj -scheme Darbak -configuration Release             -destination 'generic/platform=iOS' -derivedDataPath build             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""             > build.log 2>&1 || { grep -E "error:" build.log | head -80; tail -40 build.log; exit 1; }
           tail -3 build.log
 
       - name: Package IPA
@@ -55,6 +55,7 @@ jobs:
           path: Khatwatak.ipa
 
       - name: Publish release
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

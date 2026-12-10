@@ -63,7 +63,7 @@ struct CelebrationEvent: Identifiable, Equatable {
     }
 
     static func streak(_ days: Int) -> CelebrationEvent {
-        CelebrationEvent(title: L("%1$@ يوم ورا بعض! 🔥", "\(Fmt.num(days))"), subtitle: L("سلسلتك مولعة، كمّل ولا توقف"),
+        CelebrationEvent(title: Fmt.streakDays(days) + "! 🔥", subtitle: L("سلسلتك مولعة، كمّل ولا توقف"),
                          colors: [Palette.orange, Palette.pink], label: "", symbol: "flame.fill")
     }
 
@@ -103,6 +103,13 @@ final class HealthStore: ObservableObject {
     private var archive: [Date: Int] = StepArchive.load()
     private var liveDay = Date.distantPast
     private var liveSteps = 0
+    /// رقم الصحة لليوم آخر مرة قريناه، وكم كان العداد المباشر وقتها.
+    /// لو الصحة أكبر (فيها خطوات الساعة)، نزيد عليها اللي مشيته بعدها من عداد الجوال على طول
+    private var lastHkToday = -1
+    private var liveAtHk = 0
+    /// أعلى رقم طلع لك اليوم (الرقم ما ينزل وأنت تمشي)
+    private var shownToday = 0
+    private var shownDay = Date.distantPast
     private var activeDay = Date.distantPast
     private var collectionQuery: HKStatisticsCollectionQuery?
     private var queryGeneration = 0
@@ -439,6 +446,8 @@ final class HealthStore: ObservableObject {
         livePedometer.stopUpdates()
         liveDay = day
         liveSteps = 0
+        lastHkToday = -1
+        liveAtHk = 0
         liveDistanceM = 0
         liveFloors = 0
         livePedometer.startUpdates(from: day) { [weak self] data, _ in
@@ -545,6 +554,22 @@ final class HealthStore: ObservableObject {
         if liveDay == t, liveSteps > (m[t] ?? 0) {
             m[t] = liveSteps
         }
+        // الصحة متقدمة على عداد الجوال (خطوات الساعة): نضيف عليها خطواتك الجديدة مباشرة
+        // بدل ما ننتظر الصحة تتحدث
+        if liveDay == t {
+            let hkT = max(hkSteps[t] ?? 0, pedSteps[t] ?? 0)
+            if hkT != lastHkToday || liveSteps < liveAtHk {
+                lastHkToday = hkT
+                liveAtHk = liveSteps
+            }
+            let boosted = hkT + max(liveSteps - liveAtHk, 0)
+            if boosted > (m[t] ?? 0) { m[t] = boosted }
+        }
+        // الرقم يطلع بس لفوق خلال اليوم
+        if shownDay != t { shownDay = t; shownToday = 0 }
+        if let v = m[t] {
+            if v < shownToday { m[t] = shownToday } else { shownToday = v }
+        }
         // وضع العرض (للتصوير): خطوات اليوم من لوحة الأدمن، وما ينحفظ ولا ينرسل
         let real = m
         if DemoMode.on && DemoMode.steps > 0 { m[t] = DemoMode.steps }
@@ -593,6 +618,8 @@ final class HealthStore: ObservableObject {
             lastThousand = k
             if settings.milestoneHaptics { Haptics.light() }
         }
+
+        if active && s >= settings.goal { ReviewPrompt.goalReached(day: t) }
 
         if let tier = BadgeTier.highest(for: s), active {
             let done = UserDefaults.standard.integer(forKey: celebratedKey(t))
@@ -732,6 +759,7 @@ final class HealthStore: ObservableObject {
         snapshot().save()
         WidgetCenter.shared.reloadAllTimelines()
         Reminder.reschedule(steps: s, goal: settings.goal)
+        WatchSync.shared.push()
     }
 
     func snapshot() -> StepsSnapshot {

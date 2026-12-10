@@ -20,8 +20,10 @@ enum Onboarding {
 
 struct OnboardingView: View {
     let done: () -> Void
-    @State private var page = 0
-    @State private var agreed = false
+    /// لو الشاشة انبنت من جديد بعد الموافقة (مثلاً رجع ثيمك من النسخة المحفوظة)، نكمل من صفحة أبل بدل ما نبدأ من الأول
+    @State private var page = Onboarding.accepted ? 4 : 0
+    @State private var agreed = Onboarding.accepted
+    @State private var finished = false
     @ObservedObject private var apple = AppleAccount.shared
 
     private struct Page {
@@ -61,6 +63,17 @@ struct OnboardingView: View {
                     // ما يتعدى صفحة الموافقة إلا لما يوافق
                     if p > pages.count && !agreed { withAnimation { page = pages.count } }
                 }
+                .onChange(of: apple.linked) { linked in
+                    // سجل دخول بأبل: نقفل الترحيب ونبدأ على طول
+                    guard linked, page == pages.count + 1 else { return }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { finish() }
+                }
+                .onAppear {
+                    // انبنت من جديد وأنت مسجل بأبل: لا تعيد الترحيب
+                    if Onboarding.accepted && apple.linked {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { finish() }
+                    }
+                }
 
                 if page < pages.count {
                     Button {
@@ -86,9 +99,7 @@ struct OnboardingView: View {
                     .padding(.bottom, 24)
                 } else {
                     Button {
-                        Haptics.success()
-                        Onboarding.accept()
-                        done()
+                        finish()
                     } label: {
                         Text(apple.linked ? L("يلا نبدأ") : L("تخطي"))
                     }
@@ -99,6 +110,14 @@ struct OnboardingView: View {
             }
             .screenWidth()
         }
+    }
+
+    private func finish() {
+        guard !finished else { return }
+        finished = true
+        Haptics.success()
+        Onboarding.accept()
+        done()
     }
 
     private func pageView(_ p: Page) -> some View {
@@ -143,6 +162,7 @@ struct OnboardingView: View {
                 point("iphone", L("خطواتك تنقرا من «صحتي» وتبقى في جوالك."))
                 point("person.3.fill", L("لو دخلت قروب أو الصدارة، ينرسل اسمك ومجموع خطواتك اليومي بس، وبموافقتك."))
                 point("nosign", L("ما فيه إعلانات ولا تتبع، وما نبيع بياناتك."))
+                point("bell.fill", L("نرسل لك إشعارات عن قروبك، وأخبار وتحديات خطوتك. تقدر توقفها أي وقت من الإعدادات."))
                 point("trash.fill", L("تقدر تحذف حسابك وبياناتك أي وقت من الإعدادات."))
             }
             .padding(16)
@@ -254,10 +274,10 @@ struct SplashView: View {
                                 style: StrokeStyle(lineWidth: 12, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                         .shadow(color: (Palette.ring.first ?? .white).opacity(0.6), radius: 12)
-                    Image(systemName: "shoeprints.fill")
-                        .font(.system(size: 40, weight: .bold))
-                        .foregroundStyle(LinearGradient(colors: Palette.ring, startPoint: .bottomLeading, endPoint: .topTrailing))
-                        .rotationEffect(.degrees(-90))
+                    Image(AppTheme.active.markName)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 66, height: 66)
                         .scaleEffect(showName ? 1 : 0.6)
                         .opacity(showName ? 1 : 0)
                 }

@@ -96,6 +96,11 @@ final class CommunityStore: ObservableObject {
     @Published private(set) var bonusThemes: Set<String>
     /// تطلع شاشة «جاك ثيم هدية»
     @Published var showGift = false
+    /// تطلع بطاقة الرواد (أول مرة تاخذ الرقم)
+    @Published var showPioneer = false
+    /// رقمك في «أول ٥٠» (الرواد) لو عندك
+    @Published private(set) var pioneer: Int? = UserDefaults.standard.object(forKey: "pioneerNo") as? Int
+    @Published private(set) var pioneerAt: Date? = (UserDefaults.standard.object(forKey: "pioneerAt") as? Double).map { Date(timeIntervalSince1970: $0) }
     @Published var cache: [BoardPeriod: Leaderboard] = [:]
     /// يزيد لما تسحب لتحت في صفحة الصدارة (عشان تتحدث)
     @Published var reloadTick = 0
@@ -138,6 +143,17 @@ final class CommunityStore: ObservableObject {
         await MainActor.run {
             PlusStore.shared.setGranted(obj["plusGranted"] as? Bool ?? false)
             self.board = obj["board"] as? Bool ?? false
+            let pNo = obj["pioneer"] as? Int
+            if pNo != self.pioneer {
+                // أول مرة تاخذ الرقم: نفتح لك البطاقة
+                if self.pioneer == nil, pNo != nil { self.showPioneer = true }
+                self.pioneer = pNo
+                self.d.set(pNo, forKey: "pioneerNo")
+            }
+            if let at = obj["pioneerAt"] as? Double, at > 0 {
+                self.pioneerAt = Date(timeIntervalSince1970: at)
+                self.d.set(at, forKey: "pioneerAt")
+            }
             self.invited = obj["invited"] as? Int ?? 0
             self.pendingInvites = obj["pendingInvites"] as? Int ?? 0
             self.invitees = ((obj["invitees"] as? [[String: Any]]) ?? []).map {
@@ -149,7 +165,7 @@ final class CommunityStore: ObservableObject {
             self.d.set(self.invited, forKey: "invitedCount")
             // أحد استعمل كودك: إشعار (أول مرة نحفظ العدد بدون إشعار)
             if let seen = self.d.object(forKey: "seenPendingInvites") as? Int {
-                if self.pendingInvites > seen {
+                if self.pendingInvites > seen && !PushManager.shared.serverActive {
                     let who = (obj["lastInvite"] as? String).flatMap { $0.isEmpty ? nil : $0 }
                     FriendStore.notify(who.map { L("🎁 %1$@ استعمل كودك!", "\($0)") } ?? L("🎁 أحد استعمل كودك!"),
                                        L("لما يوصل ٣ من أخوياك هدفهم، تاخذ ثيم من اختيارك هدية"),
@@ -332,13 +348,20 @@ struct ReportBlockBar: View {
 struct LeaderboardTab: View {
     @EnvironmentObject var friends: FriendStore
     @ObservedObject private var community = CommunityStore.shared
+    /// سجل الأبطال (من زر 🏆 في الرئيسية): الصدارة العامة + أبطال الأيام والأسابيع والشهور اللي فاتت
+    var champions = false
 
     var body: some View {
         ZStack {
             AppBackground()
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    ScreenTitle(title: L("الصدارة"), subtitle: L("أكثر الناس مشياً في خطوتك"))
+                    if champions {
+                        ScreenTitle(title: L("سجل الأبطال 🏆"), subtitle: L("أكثر الناس مشياً في خطوتك"))
+                            .padding(.top, 14)
+                    } else {
+                        ScreenTitle(title: L("الصدارة"), subtitle: L("أكثر الناس مشياً في خطوتك"))
+                    }
 
                     if !Cloud.isConfigured {
                         Text(L("القروبات مو مفعلة في هذي النسخة."))
@@ -350,6 +373,7 @@ struct LeaderboardTab: View {
                         nameCard
                     } else {
                         LeaderboardSection()
+                        if champions { ChampionsHistory() }
                     }
                 }
                 .padding(.horizontal, 18)
@@ -399,7 +423,7 @@ struct LeaderboardTab: View {
             Text(L("عرّف بنفسك"))
                 .font(.system(size: 16, weight: .bold, design: .rounded))
                 .foregroundStyle(.white)
-            InputField(title: L("يطلع لأخوياك في القروب والصدارة"), text: $friends.name, placeholder: L("مثلا: أبو فلان"))
+            NameEditor()
         }
         .padding(16)
         .glassCard()

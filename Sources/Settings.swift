@@ -19,9 +19,18 @@ final class AppSettings: ObservableObject {
         milestoneHaptics = d.object(forKey: "milestoneHaptics") as? Bool ?? true
     }
 
+    /// بعد استرجاع النسخة الاحتياطية
+    func reload() {
+        let g = d.integer(forKey: "goal")
+        if Self.goals.contains(g), g != goal { goal = g }
+        milestoneHaptics = d.object(forKey: "milestoneHaptics") as? Bool ?? true
+    }
+
 }
 
 struct SettingsView: View {
+    @ObservedObject private var push = PushManager.shared
+    @ObservedObject private var apple = AppleAccount.shared
     @EnvironmentObject var settings: AppSettings
     @EnvironmentObject var walk: WalkMode
     @EnvironmentObject var health: HealthStore
@@ -43,6 +52,7 @@ struct SettingsView: View {
                 ScrollView {
                     VStack(spacing: 16) {
                         plusCard
+                        PioneerSettingsCard()
                         if Cloud.isConfigured {
                             nameCard
                             AppleAccountCard()
@@ -181,12 +191,20 @@ struct SettingsView: View {
             Label(L("اسمك"), systemImage: "person.fill")
                 .font(.system(size: 15, weight: .bold, design: .rounded))
                 .foregroundStyle(.white)
-            InputField(title: L("يطلع لأخوياك في القروب والصدارة"), text: $friends.name, placeholder: L("مثلا: أبو فلان"))
-            if ContentFilter.isBad(friends.name) {
-                Text(L("الاسم فيه كلمة غير مناسبة، بيطلع للناس «مستخدم»"))
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
-                    .foregroundStyle(Palette.orange)
+            NameEditor()
+            Toggle(isOn: Binding(get: { friends.hideSeen }, set: { friends.setHideSeen($0) })) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(L("👻 إخفاء ظهوري"))
+                        .font(.system(size: 15, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+                    Text(L("اللي معك في القروب ما يشوفون «آخر تحديث» ولا إنك متصل الحين"))
+                        .font(.system(size: 12, design: .rounded))
+                        .foregroundStyle(Palette.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
+            .tint(Palette.cyan)
+            .padding(.top, 4)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -200,7 +218,7 @@ struct SettingsView: View {
                     Text(L("🚶 وضع المشي"))
                         .font(.system(size: 15, weight: .semibold, design: .rounded))
                         .foregroundStyle(.white)
-                    Text(L("تطلع خطواتك مباشرة على شاشة القفل والجزيرة وأنت تمشي."))
+                    Text(L("تطلع خطواتك مباشرة على شاشة القفل وأنت تمشي."))
                         .font(.system(size: 12, design: .rounded))
                         .foregroundStyle(Palette.text2)
                 }
@@ -347,28 +365,23 @@ struct SettingsView: View {
     /// حذف الحساب والبيانات من سيرفر القروبات (مطلوب من أبل)
     private var accountCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label(L("حسابك في القروب"), systemImage: "person.crop.circle")
+            Label(L("حسابك"), systemImage: "person.crop.circle")
                 .font(.system(size: 15, weight: .bold, design: .rounded))
                 .foregroundStyle(.white)
-            Text(L("اسمك ومستواك وأرقام أيامك محفوظة في سيرفر القروبات عشان يشوفها أخوياك. تقدر تحذفها كلها، وتطلع من كل القروبات."))
-                .font(.system(size: 12, design: .rounded))
-                .foregroundStyle(Palette.text2)
-                .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 10) {
-                Button(role: .destructive) {
-                    confirmDelete = true
-                } label: {
-                    Label(L("احذف حسابي وبياناتي"), systemImage: "trash")
-                }
-                .buttonStyle(SoftButtonStyle(color: Palette.pink))
-                .disabled(friends.busy)
-                Link(destination: AppLinks.privacy) {
-                    Text(L("سياسة الخصوصية"))
-                        .font(.system(size: 13, weight: .semibold, design: .rounded))
-                        .foregroundStyle(Palette.cyan)
-                        .underline()
-                }
+            if apple.linked {
+                Text(L("لو حذفت التطبيق أو غيرت جوالك، سجل دخول ويرجع لك كل شي"))
+                    .font(.system(size: 12, design: .rounded))
+                    .foregroundStyle(Palette.text2)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
             }
+            Button(role: .destructive) {
+                confirmDelete = true
+            } label: {
+                Label(L("احذف حسابي وبياناتي"), systemImage: "trash")
+            }
+            .buttonStyle(SoftButtonStyle(color: Palette.pink))
+            .disabled(friends.busy)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -396,9 +409,6 @@ struct SettingsView: View {
                     Text(L("لوحة الأدمن"))
                         .font(.system(size: 15, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
-                    Text(L("الإحصائيات، التحديث الإجباري، رسالة للكل، الناس والمجموعات"))
-                        .font(.system(size: 12, design: .rounded))
-                        .foregroundStyle(Palette.text2)
                 }
                 Spacer()
                 Image(systemName: "chevron.forward")
@@ -568,5 +578,64 @@ enum AppRestart {
         UserDefaults.standard.synchronize()
         UIControl().sendAction(#selector(NSXPCConnection.suspend), to: UIApplication.shared, for: nil)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { exit(0) }
+    }
+}
+
+/// تعديل الاسم: تكتب وتضغط «احفظ»، والسيرفر يتأكد إن الاسم مو مأخوذ
+struct NameEditor: View {
+    @ObservedObject private var friends = FriendStore.shared
+    @State private var text = ""
+    @State private var error: String?
+    @State private var saved = false
+    @State private var busy = false
+
+    private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var changed: Bool { trimmed != friends.trimmedName }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            InputField(title: L("يطلع لأخوياك في القروب والصدارة"), text: $text, placeholder: "Walker1234")
+            if ContentFilter.isBad(text) {
+                Text(L("الاسم فيه كلمة غير مناسبة، بيطلع للناس «مستخدم»"))
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Palette.orange)
+            }
+            if let error {
+                Text(error)
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Palette.pink)
+            } else if saved && !changed {
+                Text(L("انحفظ اسمك ✓"))
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Palette.green)
+            }
+            if changed {
+                Button {
+                    hideKeyboard()
+                    busy = true
+                    error = nil
+                    Task {
+                        let e = await friends.setName(trimmed)
+                        await MainActor.run {
+                            busy = false
+                            error = e
+                            saved = e == nil
+                            if e == nil { Haptics.success() }
+                        }
+                    }
+                } label: {
+                    if busy {
+                        ProgressView().tint(.white)
+                    } else {
+                        Label(L("احفظ الاسم"), systemImage: "checkmark")
+                    }
+                }
+                .buttonStyle(SoftButtonStyle(color: Palette.cyan))
+                .disabled(busy || trimmed.count < 3)
+            }
+        }
+        .onAppear { text = friends.name }
+        .onChange(of: friends.name) { n in if !busy { text = n } }
+        .onChange(of: text) { _ in error = nil }
     }
 }

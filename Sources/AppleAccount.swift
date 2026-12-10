@@ -81,6 +81,7 @@ final class AppleAccount: ObservableObject {
                     self.setLinked(true)
                     self.message = L("انحفظ حسابك بأبل ✓")
                 }
+                Task { await AccountBackup.uploadIfNeeded(force: true) }
             }
         } catch {
             let why = (error as? Cloud.Failure)?.code ?? error.localizedDescription
@@ -97,11 +98,13 @@ final class AppleAccount: ObservableObject {
             guard let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
                   let id = obj["id"] as? String, let secret = obj["secret"] as? String else { throw Cloud.Failure(code: "bad") }
             await MainActor.run {
+                AccountBackup.markPending()
                 FriendStore.shared.adopt(id: id, secret: secret,
                                          name: obj["name"] as? String ?? "", emoji: obj["emoji"] as? String)
                 self.setLinked(true)
                 self.message = L("رجع لك حسابك ✓")
             }
+            await AccountBackup.restore()
             await CommunityStore.shared.refreshStatus()
         } catch {
             await MainActor.run { self.message = L("ما قدرنا نرجّع حسابك، جرب مرة ثانية") }
@@ -212,22 +215,22 @@ struct AppleAccountCard: View {
     @ObservedObject private var apple = AppleAccount.shared
 
     var body: some View {
+        Group {
+            if !apple.linked { card }
+        }
+        .task { await apple.refreshStatus() }
+    }
+
+    private var card: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label(L("حسابك"), systemImage: "apple.logo")
+            Label(L("احفظ حسابك"), systemImage: "apple.logo")
                 .font(.system(size: 15, weight: .bold, design: .rounded))
                 .foregroundStyle(.white)
-            if apple.linked {
-                Text(L("محفوظ بأبل ✓ لو غيرت جوالك، سجل دخول بأبل ويرجع لك كل شي."))
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
-                    .foregroundStyle(Palette.green)
-                    .fixedSize(horizontal: false, vertical: true)
-            } else {
-                Text(L("احفظ حسابك بأبل عشان ما يضيع لو غيرت جوالك أو حذفت التطبيق: قروباتك، ومركزك، وسلسلتك."))
-                    .font(.system(size: 12, design: .rounded))
-                    .foregroundStyle(Palette.text2)
-                    .fixedSize(horizontal: false, vertical: true)
-                AppleSignInButton()
-            }
+            Text(L("سجل دخول بأبل عشان ما يضيع حسابك لو غيرت جوالك أو حذفت التطبيق: قروباتك، وسلسلتك، وثيمك، وسعراتك، ومويتك."))
+                .font(.system(size: 12, design: .rounded))
+                .foregroundStyle(Palette.text2)
+                .fixedSize(horizontal: false, vertical: true)
+            AppleSignInButton()
             if let m = apple.message {
                 Text(m)
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
@@ -237,6 +240,5 @@ struct AppleAccountCard: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassCard()
-        .task { await apple.refreshStatus() }
     }
 }

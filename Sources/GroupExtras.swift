@@ -112,6 +112,8 @@ extension FriendStore {
         // تنبيه وحد كل ٢٠ دقيقة لكل قروب
         if let last = notified[key], now - last < 20 * 60 { return }
         notified[key] = now
+        // السيرفر يرسل «تعداك» بنفسه
+        if PushManager.shared.serverActive { return }
         let name = passed.count > 1 ? L("%1$@ و%2$@ غيره", "\(who.name)", "\(Fmt.num(passed.count - 1))") : who.name
         Self.notify(String(format: title, name), L("في «%1$@». قم امشِ ورجّع مركزك 💪", "\(g.name)"), id: "overtake-\(key)-\(Int(now))")
     }
@@ -122,6 +124,7 @@ extension FriendStore {
         guard let g = list.first(where: { $0.code == selectedCode }) ?? list.first else {
             GroupSnapshot(plus: plus, groupName: "", myRank: 0, count: 0, mySteps: 0, aheadName: nil, gap: 0,
                           behindName: nil, behindGap: 0, updated: Date()).save()
+            WatchSync.shared.setGroup(name: "", ranks: [])
             return
         }
         let totals = todayTotals(g)
@@ -136,6 +139,9 @@ extension FriendStore {
                                  aheadName: ahead?.name, gap: max((ahead?.total ?? mine) - mine + 1, 0),
                                  behindName: behind?.name, behindGap: max(mine - (behind?.total ?? mine), 0),
                                  updated: Date())
+        WatchSync.shared.setGroup(name: g.name, ranks: ranked.prefix(10).enumerated().map { i, r in
+            WatchRankItem(name: r.name, steps: r.total, me: r.id == myID, rank: i + 1)
+        })
         let old = GroupSnapshot.load()
         snap.save()
         if old?.myRank != snap.myRank || old?.gap != snap.gap || old?.plus != snap.plus || old?.groupName != snap.groupName {
@@ -157,7 +163,7 @@ extension FriendStore {
         }
         let seen = Set(saved)
         for g in list where canManage(g) {
-            for r in g.pendingRequests where !seen.contains("\(g.code):\(r.id.lowercased())") {
+            for r in g.pendingRequests where !seen.contains("\(g.code):\(r.id.lowercased())") && !PushManager.shared.serverActive {
                 Self.notify(L("🙋 %1$@ يبي يدخل «%2$@»", "\(r.name)", "\(g.name)"),
                             L("افتح القروب واقبله أو ارفضه"),
                             id: "request-\(g.code)-\(r.id)")
@@ -188,7 +194,7 @@ extension FriendStore {
         do {
             let data = try await Cloud.call("darbak_my_nudges", auth())
             let list = (try? JSONDecoder().decode([Nudge].self, from: data)) ?? []
-            for n in list {
+            for n in list where !PushManager.shared.serverActive {
                 Self.notify(L("👊 %1$@ يقول: قم امشِ!", "\(n.from)"), L("من «%1$@». يلا حرّك رجولك 🚶", "\(n.group)"), id: "nudge-\(n.id)")
             }
             if let last = list.last {

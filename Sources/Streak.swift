@@ -12,9 +12,11 @@ final class StreakStore: ObservableObject {
 
     static let freeCap = 4
     static let plusCap = 8
-    static let milestones = [7, 30, 100, 365]
+    static let milestones = [3, 7, 14, 30, 60, 100, 365]
 
     @Published private(set) var current = 0
+    /// تطلع بطاقة مشاركة السلسلة (عند ٣، ٧، ١٤، ٣٠، ٦٠، ١٠٠)
+    @Published var shareDay: Int?
     /// السلسلة الحقيقية (current ممكن يكون رقم «وضع العرض» للتصوير)
     private(set) var real = 0
     /// التجميد اللي يطلع (رقم وضع العرض لو مفعّل)
@@ -34,6 +36,15 @@ final class StreakStore: ObservableObject {
         frozen = Set(d.stringArray(forKey: "streakFrozen") ?? [])
         lastSent = d.object(forKey: "streakSent") as? Int ?? -1
         current = d.integer(forKey: "streakCurrent")
+    }
+
+    /// بعد استرجاع النسخة الاحتياطية (السلسلة تنحسب من جديد مع أرقام الصحة)
+    func reload() {
+        freezes = d.object(forKey: "streakFreezes") as? Int ?? 1
+        frozen = Set(d.stringArray(forKey: "streakFrozen") ?? [])
+        lastSent = d.object(forKey: "streakSent") as? Int ?? -1
+        current = d.integer(forKey: "streakCurrent")
+        real = current
     }
 
     private static let keyFormatter: DateFormatter = {
@@ -99,6 +110,7 @@ final class StreakStore: ObservableObject {
         if (steps[today] ?? 0) >= goal { n += 1 }
 
         real = n
+        StreakSnapshot(days: DemoMode.on ? DemoMode.streak : n, reachedToday: (steps[today] ?? 0) >= goal, day: today).save()
         if DemoMode.on {
             if current != DemoMode.streak { current = DemoMode.streak }
             sendIfNeeded()
@@ -160,8 +172,10 @@ final class StreakStore: ObservableObject {
         d.set(m, forKey: "streakMilestone")
         if UIApplication.shared.applicationState == .active {
             HealthStore.shared.celebrateStreak(m)
+            // بعد الاحتفال: بطاقة مشاركة
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) { self.shareDay = m }
         } else {
-            FriendStore.notify(L("🔥 %1$@ يوم ورا بعض!", "\(Fmt.num(m))"),
+            FriendStore.notify("🔥 " + Fmt.streakDays(m) + "!",
                                L("سلسلتك مولعة. كمّل ولا توقف 💪"),
                                id: "streak-\(m)-\(Self.key(Date()))")
         }
@@ -258,6 +272,7 @@ struct StreakSheet: View {
     @EnvironmentObject var health: HealthStore
     @EnvironmentObject var settings: AppSettings
     @State private var showPlus = false
+    @State private var showShare = false
 
     var body: some View {
         let reachedToday = health.todaySteps >= settings.goal
@@ -268,7 +283,7 @@ struct StreakSheet: View {
                     Text("🔥")
                         .font(.system(size: 64))
                         .padding(.top, 26)
-                    Text(L("%1$@ يوم ورا بعض", "\(Fmt.num(streak.current))"))
+                    Text(Fmt.streakDays(streak.current))
                         .font(.system(size: 26, weight: .heavy, design: .rounded))
                         .foregroundStyle(.white)
                     Text(reachedToday ? L("وصلت هدفك اليوم ✓ السلسلة محسوبة") :
@@ -314,6 +329,15 @@ struct StreakSheet: View {
                         .buttonStyle(.plain)
                     }
 
+                    if streak.current >= 2 {
+                        Button {
+                            showShare = true
+                        } label: {
+                            Label(L("شارك سلسلتك"), systemImage: "square.and.arrow.up")
+                        }
+                        .buttonStyle(NeonButtonStyle(colors: [Palette.orange, Palette.pink]))
+                    }
+
                     Text(L("السلسلة تنحسب على هدفك اليومي (%1$@ خطوة)", "\(Fmt.num(settings.goal))"))
                         .font(.system(size: 11, design: .rounded))
                         .foregroundStyle(Palette.text3)
@@ -323,6 +347,11 @@ struct StreakSheet: View {
             }
         }
         .sheet(isPresented: $showPlus) { PlusView().appEnvironment() }
+        .sheet(isPresented: $showShare) {
+            StreakShareSheet(days: streak.current)
+                .appEnvironment()
+                .presentationDetents([.large])
+        }
     }
 }
 

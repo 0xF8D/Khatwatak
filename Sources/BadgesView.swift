@@ -32,6 +32,8 @@ struct BadgesView: View {
 
                     RanksCard(level: health.progress.level.level)
 
+                    SpecialChallengeCard(steps: health.steps)
+
                     ChallengesCard(title: L("تحديات الأسبوع"), challenges: health.progress.week,
                                    ends: health.progress.weekEnd, tint: Palette.cyan)
 

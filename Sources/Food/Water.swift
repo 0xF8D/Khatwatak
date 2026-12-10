@@ -47,6 +47,18 @@ final class WaterStore: ObservableObject {
         entries = log[dayKey] ?? []
     }
 
+    /// بعد استرجاع النسخة الاحتياطية
+    func reload() {
+        let g = d.integer(forKey: "water.goal")
+        goal = g >= 500 ? g : 2_500
+        if let data = d.data(forKey: logKey),
+           let saved = try? JSONDecoder().decode([String: [Entry]].self, from: data) {
+            log = saved
+        }
+        dayKey = Self.key(for: Date())
+        entries = log[dayKey] ?? []
+    }
+
     var total: Int { entries.reduce(0) { $0 + $1.ml } }
 
     /// هدف تكتبه بنفسك (بين ٥٠٠ و ١٠٬٠٠٠ مل)
@@ -105,6 +117,7 @@ final class WaterStore: ObservableObject {
         if let data = try? JSONEncoder().encode(log) {
             d.set(data, forKey: logKey)
         }
+        WatchSync.shared.push()
     }
 
     static func key(for date: Date) -> String { keyFormatter.string(from: date) }

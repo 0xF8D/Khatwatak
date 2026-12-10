@@ -15,6 +15,12 @@ struct IngredientEditor: View {
     @State var unit: FoodUnit
     @State var amountText: String
     @State var kcalText: String
+    @State var proteinText: String
+    @State var carbsText: String
+    @State var fatText: String
+    @State private var scanning = false
+    @State private var looking = false
+    @State private var scanMessage: String?
 
     init(ingredient: Ingredient, onSaved: ((Ingredient) -> Void)? = nil) {
         original = ingredient
@@ -23,6 +29,38 @@ struct IngredientEditor: View {
         _unit = State(initialValue: ingredient.unit)
         _amountText = State(initialValue: Num.string(ingredient.refAmount))
         _kcalText = State(initialValue: ingredient.refKcal > 0 ? Num.string(ingredient.refKcal) : "")
+        _proteinText = State(initialValue: ingredient.refProtein.map(Num.string) ?? "")
+        _carbsText = State(initialValue: ingredient.refCarbs.map(Num.string) ?? "")
+        _fatText = State(initialValue: ingredient.refFat.map(Num.string) ?? "")
+    }
+
+    private func apply(_ f: ScannedFood) {
+        if !f.name.isEmpty { name = f.name }
+        unit = f.unit
+        amountText = "100"
+        kcalText = Num.string(f.kcal)
+        proteinText = f.protein.map { Num.string(($0 * 10).rounded() / 10) } ?? ""
+        carbsText = f.carbs.map { Num.string(($0 * 10).rounded() / 10) } ?? ""
+        fatText = f.fat.map { Num.string(($0 * 10).rounded() / 10) } ?? ""
+    }
+
+    private func lookup(_ code: String) {
+        looking = true
+        scanMessage = nil
+        Task {
+            do {
+                let f = try await FoodLookup.product(code)
+                await MainActor.run {
+                    apply(f)
+                    looking = false
+                    scanMessage = L("لقيناه ✓ راجع الأرقام واحفظ")
+                }
+            } catch FoodLookup.Failure.offline {
+                await MainActor.run { looking = false; scanMessage = L("ما فيه نت، جرب مرة ثانية") }
+            } catch {
+                await MainActor.run { looking = false; scanMessage = L("ما لقينا المنتج، اكتب أرقامه من الملصق مرة وحدة وتنحفظ عندك") }
+            }
+        }
     }
 
     private var isNew: Bool { food.ingredient(original.id) == nil }
@@ -38,6 +76,28 @@ struct IngredientEditor: View {
                 AppBackground()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
+                        Button {
+                            Haptics.tap()
+                            scanning = true
+                        } label: {
+                            HStack(spacing: 8) {
+                                if looking {
+                                    ProgressView().tint(.white)
+                                } else {
+                                    Image(systemName: "barcode.viewfinder")
+                                }
+                                Text(L("صوّر باركود المنتج"))
+                            }
+                        }
+                        .buttonStyle(NeonButtonStyle(colors: [Palette.cyan, Palette.blue]))
+                        .disabled(looking)
+                        if let scanMessage {
+                            Text(scanMessage)
+                                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                .foregroundStyle(scanMessage.hasSuffix("✓ راجع الأرقام واحفظ") || scanMessage.contains("✓") ? Palette.green : Palette.orange)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+
                         InputField(title: L("اسم المكون"), text: $name, placeholder: L("مثلا: كريمة طبخ"))
 
                         VStack(alignment: .leading, spacing: 6) {
@@ -63,6 +123,20 @@ struct IngredientEditor: View {
                                        keyboard: .decimalPad, suffix: L("سعرة"))
                         }
 
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(L("الماكروز لنفس الكمية (اختياري)"))
+                                .font(.system(size: 13, weight: .medium, design: .rounded))
+                                .foregroundStyle(Palette.text2)
+                            HStack(spacing: 10) {
+                                InputField(title: L("بروتين"), text: $proteinText, placeholder: "0",
+                                           keyboard: .decimalPad, suffix: L("جم"))
+                                InputField(title: L("كارب"), text: $carbsText, placeholder: "0",
+                                           keyboard: .decimalPad, suffix: L("جم"))
+                                InputField(title: L("دهون"), text: $fatText, placeholder: "0",
+                                           keyboard: .decimalPad, suffix: L("جم"))
+                            }
+                        }
+
                         if let a = amount, let k = kcal {
                             let perOne = k / a
                             VStack(alignment: .leading, spacing: 6) {
@@ -80,6 +154,9 @@ struct IngredientEditor: View {
                     .screenWidth()
                 }
                 .scrollDismissesKeyboard(.interactively)
+            }
+            .fullScreenCover(isPresented: $scanning) {
+                BarcodeScannerSheet { code in lookup(code) }
             }
             .navigationTitle(isNew ? L("مكون جديد") : L("تعديل المكون"))
             .navigationBarTitleDisplayMode(.inline)
@@ -107,6 +184,9 @@ struct IngredientEditor: View {
         ing.unit = unit
         ing.refAmount = a
         ing.refKcal = k
+        ing.refProtein = Num.parse(proteinText)
+        ing.refCarbs = Num.parse(carbsText)
+        ing.refFat = Num.parse(fatText)
         food.upsert(ing)
         onSaved?(ing)
         dismiss()

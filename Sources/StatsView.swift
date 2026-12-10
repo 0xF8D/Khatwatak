@@ -10,10 +10,10 @@ enum StatsMode: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .day: return L("يوم")
+        case .day: return AppLang.isArabic ? "يوم" : "Day"
         case .week: return L("أسبوع")
         case .month: return L("شهر")
-        case .year: return L("سنة")
+        case .year: return AppLang.isArabic ? "سنة" : "Year"
         }
     }
 }
@@ -22,6 +22,7 @@ struct StatsView: View {
     @EnvironmentObject var health: HealthStore
     @EnvironmentObject var settings: AppSettings
     @ObservedObject private var plus = PlusStore.shared
+    @EnvironmentObject var friends: FriendStore
     @State private var mode: StatsMode = .week
     @State private var offset = 0
     @State private var pickedDay = Date()
@@ -41,6 +42,13 @@ struct StatsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     ScreenTitle(title: L("أرقامي"))
+
+                    if YearRecap.isRecapDay() {
+                        YearRecapButton(year: YearRecap.recapYear())
+                    } else if friends.isAdmin {
+                        // للأدمن بس: تجربة ملخص السنة الحالية قبل ١ يناير
+                        YearRecapButton(year: AppCalendar.local.component(.year, from: Date()))
+                    }
 
                     MonthRecapButton()
 
@@ -223,7 +231,7 @@ struct StatsView: View {
                 stat(L("أفضل يوم"), Fmt.num(best?.steps ?? 0), best.map { Fmt.dayMonth($0.date) } ?? "-", Palette.violet)
                 stat(L("أيام قفلت الهدف"), Fmt.num(goalDays), L("من %1$@ يوم", "\(Fmt.num(past.count))"), Palette.pink)
                 stat(L("مستواك"), Fmt.num(health.progress.level.level), health.progress.level.rank.title, Palette.gold)
-                stat(L("سلسلتك"), "🔥\(Fmt.num(StreakStore.shared.current))", L("يوم ورا بعض"), Palette.orange)
+                stat(L("سلسلتك"), "🔥\(Fmt.num(StreakStore.shared.current))", Fmt.streakUnit(StreakStore.shared.current), Palette.orange)
             }
         }
     }

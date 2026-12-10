@@ -12,6 +12,7 @@ struct HomeView: View {
     @State var selectedDay: DayStat?
     @State var showSettings = false
     @State var showShare = false
+    @State var showChampions = false
 
     var body: some View {
         let goal = settings.goal
@@ -22,8 +23,6 @@ struct HomeView: View {
             ScrollView {
                 VStack(spacing: 20) {
                     header
-
-                    UpdateBanner()
 
                     AnnouncementBanner()
 
@@ -61,10 +60,6 @@ struct HomeView: View {
                         hint(L("ما جتني خطوات. افتح تطبيق الصحة ← صورتك فوق ← التطبيقات ← خطوتك ← شغل «الكل»."))
                     }
 
-                    Text("© 0xF8D")
-                        .font(.system(size: 11, weight: .semibold, design: .rounded))
-                        .foregroundStyle(Palette.text3)
-                        .padding(.top, 4)
                 }
                 .padding(.horizontal, 18)
                 .screenWidth()
@@ -75,6 +70,11 @@ struct HomeView: View {
             DayDetailView(day: day)
                 .appEnvironment()
                 .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showChampions) {
+            LeaderboardTab(champions: true)
+                .appEnvironment()
                 .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $showSettings) {
@@ -113,7 +113,18 @@ struct HomeView: View {
             .layoutPriority(-1)
             Spacer(minLength: 0)
             StreakChip()
-            levelChip
+            Button {
+                Haptics.tap()
+                showChampions = true
+            } label: {
+                Image(systemName: "trophy.fill")
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(Palette.gold)
+                    .frame(width: 40, height: 40)
+                    .background(Palette.gold.opacity(0.12), in: Circle())
+                    .overlay(Circle().strokeBorder(Palette.gold.opacity(0.35), lineWidth: 1))
+            }
+            .accessibilityLabel(L("سجل الأبطال"))
             Button {
                 showSettings = true
             } label: {

@@ -26,7 +26,9 @@ final class ThemeStore: ObservableObject {
         applyUIKit()
         withAnimation(.easeInOut(duration: 0.3)) { current = t }
         WidgetCenter.shared.reloadAllTimelines()
+        WatchSync.shared.push()
         Haptics.tap()
+        AppIconSwitcher.apply()
     }
 
     func plusChanged() {
@@ -50,6 +52,44 @@ final class ThemeStore: ObservableObject {
         UISegmentedControl.appearance().backgroundColor = UIColor(Palette.card)
         UISegmentedControl.appearance().setTitleTextAttributes([.foregroundColor: UIColor.white], for: .selected)
         UISegmentedControl.appearance().setTitleTextAttributes([.foregroundColor: UIColor.white.withAlphaComponent(0.7)], for: .normal)
+    }
+}
+
+extension AppTheme {
+    /// أيقونة التطبيق لهذا الثيم (nil = الأساسية)
+    var iconName: String? {
+        switch self {
+        case .neon: return nil
+        case .night: return "AppIcon-Night"
+        case .gold: return "AppIcon-Gold"
+        case .ruby: return "AppIcon-Ruby"
+        case .emerald: return "AppIcon-Emerald"
+        }
+    }
+
+    /// الشخص بدون خلفية (شاشة البداية)
+    var markName: String { "Mark-" + rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
+
+    /// اللوقو داخل التطبيق (بطاقات المشاركة)
+    var logoName: String {
+        switch self {
+        case .neon: return "AppLogo"
+        case .night: return "AppLogo-Night"
+        case .gold: return "AppLogo-Gold"
+        case .ruby: return "AppLogo-Ruby"
+        case .emerald: return "AppLogo-Emerald"
+        }
+    }
+}
+
+/// أيقونة التطبيق تتبع الثيم دايم
+enum AppIconSwitcher {
+    static func apply() {
+        let app = UIApplication.shared
+        guard app.supportsAlternateIcons else { return }
+        let want = ThemeStore.shared.current.iconName
+        guard app.alternateIconName != want else { return }
+        app.setAlternateIconName(want) { _ in }
     }
 }
 

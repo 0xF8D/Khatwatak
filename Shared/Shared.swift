@@ -3,6 +3,7 @@
 
 import SwiftUI
 import ActivityKit
+import WidgetKit
 
 // MARK: - الألوان
 
@@ -148,6 +149,30 @@ enum Fmt {
         int0.string(from: NSNumber(value: n)) ?? "\(n)"
     }
 
+    /// «يوم واحد» / «يومين ورا بعض» / «٣ أيام ورا بعض» / «١١ يوم ورا بعض»
+    static func streakDays(_ n: Int) -> String {
+        if !AppLang.isArabic { return n == 1 ? "1 day" : "\(num(n)) days in a row" }
+        switch n {
+        case 1: return "يوم واحد"
+        case 2: return "يومين ورا بعض"
+        default:
+            let r = n % 100
+            return (n >= 3 && r >= 3 && r <= 10) ? "\(num(n)) أيام ورا بعض" : "\(num(n)) يوم ورا بعض"
+        }
+    }
+
+    /// الكلمة بدون الرقم (للبطاقات اللي الرقم فيها منفصل)
+    static func streakUnit(_ n: Int) -> String {
+        if !AppLang.isArabic { return n == 1 ? "day" : "days in a row" }
+        switch n {
+        case 1: return "يوم"
+        case 2: return "يومين"
+        default:
+            let r = n % 100
+            return (n >= 3 && r >= 3 && r <= 10) ? "أيام ورا بعض" : "يوم ورا بعض"
+        }
+    }
+
     static func num(_ x: Double) -> String {
         int0.string(from: NSNumber(value: x.rounded())) ?? "\(Int(x.rounded()))"
     }
@@ -191,6 +216,8 @@ enum Fmt {
         }
     }
     static func dayMonth(_ d: Date) -> String { dayMonthF.string(from: d) }
+    private static let dayMonthYearF = make("d MMMM yyyy")
+    static func dayMonthYear(_ d: Date) -> String { dayMonthYearF.string(from: d) }
     static func time(_ d: Date) -> String { timeF.string(from: d) }
 }
 
@@ -228,6 +255,35 @@ enum SharedStore {
     static let appGroup = "group.com.f8d.steps"
     static let snapshotKey = "stepsSnapshot2"
     static var defaults: UserDefaults { UserDefaults(suiteName: appGroup) ?? .standard }
+}
+
+/// السلسلة للويدجت (شاشة القفل)
+struct StreakSnapshot: Codable, Equatable {
+    var days: Int
+    var reachedToday: Bool
+    var day: Date
+
+    static let key = "streakSnapshot"
+
+    static func load() -> StreakSnapshot? {
+        guard let data = SharedStore.defaults.data(forKey: key) else { return nil }
+        return try? JSONDecoder().decode(StreakSnapshot.self, from: data)
+    }
+
+    func save() {
+        guard StreakSnapshot.load() != self, let data = try? JSONEncoder().encode(self) else { return }
+        SharedStore.defaults.set(data, forKey: StreakSnapshot.key)
+        WidgetCenter.shared.reloadTimelines(ofKind: "DarbakStreak")
+    }
+
+    /// السلسلة لليوم المطلوب: لو اليوم جديد ولسى ما وصلت، تبقى سلسلة أمس؛ لو فاتك يوم أكثر، صفر
+    func days(at date: Date) -> Int {
+        let cal = AppCalendar.local
+        let today = cal.startOfDay(for: date)
+        if today == day { return days }
+        let gap = cal.dateComponents([.day], from: day, to: today).day ?? 99
+        return gap == 1 && reachedToday ? days : 0
+    }
 }
 
 struct StepsSnapshot: Codable {

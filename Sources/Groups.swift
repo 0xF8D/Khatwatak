@@ -115,6 +115,14 @@ struct FriendsView: View {
     @State private var weekMember: WeekSheet?
     @State private var codeInput = ""
     @State private var boardTab = false
+    @State private var pioneerOpen: PioneerOpen?
+
+    struct PioneerOpen: Identifiable {
+        let number: Int
+        let name: String
+        let isMe: Bool
+        var id: Int { number }
+    }
     @ObservedObject private var community = CommunityStore.shared
 
     enum SheetKind: Identifiable {
@@ -160,11 +168,11 @@ struct FriendsView: View {
                     } else {
                         if !friends.consented {
                             consentCard
-                        } else if editingProfile || !friends.hasName {
+                        } else if editingProfile {
                             profileEditor
                         }
 
-                        if friends.consented && friends.hasName {
+                        if friends.consented && friends.hasName && friends.selectedGroup != nil {
                             Picker("", selection: $boardTab) {
                                 Text(L("قروبي")).tag(false)
                                 Text(L("🏆 الصدارة")).tag(true)
@@ -172,8 +180,11 @@ struct FriendsView: View {
                             .pickerStyle(.segmented)
                         }
 
-                        if boardTab && friends.consented && friends.hasName {
-                            LeaderboardSection()
+                        if boardTab && friends.consented && friends.hasName, let g = friends.selectedGroup {
+                            if friends.groups.count > 1 {
+                                groupSwitcher
+                            }
+                            GroupBoardSection(group: g, openHistory: { sheet = .history(g) })
                         } else {
 
                         ForEach(friends.pending) { p in
@@ -187,19 +198,14 @@ struct FriendsView: View {
                             if friends.canManage(g) && !g.pendingRequests.isEmpty {
                                 requestsCard(g)
                             }
-                            challengeSection(g)
-                            rankingCard(g)
-                            historyButton(g)
-                            if !editingProfile && friends.hasName {
-                                profileCard
+                            if let c = g.challenge {
+                                ChallengeCard(group: g, challenge: c, onNew: { sheet = .challenge(g) })
                             }
+                            rankingCard(g)
                         } else if friends.consented {
                             joinHero
                             howItWorks
                             createTeaser
-                            if !editingProfile && friends.hasName {
-                                profileCard
-                            }
                         }
                         }
 
@@ -229,6 +235,11 @@ struct FriendsView: View {
                 .appEnvironment()
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
+        }
+        .sheet(item: $pioneerOpen) { p in
+            PioneerSheet(number: p.number, name: p.name, joined: p.isMe ? community.pioneerAt : nil, isMe: p.isMe)
+                .appEnvironment()
+                .presentationDetents([.large])
         }
         .onChange(of: friends.importTick) { _ in
             // فتحت رابط دعوة ولسى ما كتبت اسمك
@@ -268,14 +279,15 @@ struct FriendsView: View {
 
     private var header: some View {
         HStack(alignment: .bottom) {
-            if boardTab {
+            if boardTab, let g = friends.selectedGroup {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(L("الصدارة"))
                         .font(.system(size: 30, weight: .heavy, design: .rounded))
                         .foregroundStyle(.white)
-                    Text(L("أكثر الناس مشياً في خطوتك"))
-                        .font(.system(size: 14, design: .rounded))
+                    Text(g.name)
+                        .font(.system(size: 14, weight: .semibold, design: .rounded))
                         .foregroundStyle(Palette.text2)
+                        .lineLimit(1)
                 }
             } else if let g = friends.selectedGroup {
                 VStack(alignment: .leading, spacing: 3) {
@@ -309,12 +321,59 @@ struct FriendsView: View {
                 HStack(spacing: 8) {
                     circleButton("plus") { sheet = .join }
                     if let g = friends.selectedGroup {
-                        circleButton("ellipsis") { sheet = .settings(g) }
+                        groupMenu(g)
                     }
                 }
             }
         }
         .padding(.top, 10)
+    }
+
+    /// ⋯ القروب: تحدي جديد، أبطال التحديات، الإعدادات
+    private func groupMenu(_ g: CloudGroup) -> some View {
+        Menu {
+            if friends.canManage(g) && g.challenge == nil {
+                Button {
+                    sheet = .challenge(g)
+                } label: {
+                    Label(L("سوّ تحدي للقروب"), systemImage: "bolt.fill")
+                }
+            }
+            Button {
+                sheet = .history(g)
+            } label: {
+                Label(L("أبطال تحديات القروب"), systemImage: "trophy.fill")
+            }
+            Button {
+                sheet = .settings(g)
+            } label: {
+                Label(L("إعدادات القروب"), systemImage: "gearshape.fill")
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(Palette.cyan)
+                .frame(width: 40, height: 40)
+                .background(Palette.cyan.opacity(0.12), in: Circle())
+                .overlay(Circle().strokeBorder(Palette.cyan.opacity(0.35), lineWidth: 1))
+        }
+    }
+
+    /// سجل الأبطال 🏆 (زر صغير فوق)
+    private func trophyButton(action: @escaping () -> Void) -> some View {
+        Button {
+            Haptics.tap()
+            action()
+        } label: {
+            Image(systemName: "trophy.fill")
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(Palette.gold)
+                .frame(width: 40, height: 40)
+                .background(Palette.gold.opacity(0.12), in: Circle())
+                .overlay(Circle().strokeBorder(Palette.gold.opacity(0.35), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L("سجل الأبطال"))
     }
 
     private func circleButton(_ icon: String, action: @escaping () -> Void) -> some View {
@@ -684,6 +743,13 @@ struct FriendsView: View {
                     if king {
                         Text("👑").font(.system(size: 13))
                     }
+                    if let n = r.isMe ? CommunityStore.shared.pioneer : r.member.pioneer {
+                        PioneerTag(number: n)
+                            .onTapGesture {
+                                Haptics.tap()
+                                pioneerOpen = PioneerOpen(number: n, name: r.name, isMe: r.isMe)
+                            }
+                    }
                     StreakBadge(days: r.isMe ? StreakStore.shared.current : (r.member.streak ?? 0))
                     if role == "owner" {
                         tag(L("المالك"), Palette.gold)
@@ -694,7 +760,7 @@ struct FriendsView: View {
                 Text(L("%1$@ · مستوى %2$@", "\(Rank.of(level: r.level).title)", "\(Fmt.num(r.level))"))
                     .font(.system(size: 11, design: .rounded))
                     .foregroundStyle(Palette.text3)
-                if !r.isMe {
+                if !r.isMe && !(r.member.hidden ?? false) && r.member.updated > 0 {
                     Text(lastSeen(r.member.updatedAt))
                         .font(.system(size: 10, weight: .medium, design: .rounded))
                         .foregroundStyle(Date().timeIntervalSince(r.member.updatedAt) < 3 * 3600 ? Palette.green.opacity(0.85) : Palette.orange.opacity(0.85))
@@ -746,35 +812,6 @@ struct FriendsView: View {
         return { Task { await store.nudge(mem, in: g) } }
     }
 
-    private func historyButton(_ g: CloudGroup) -> some View {
-        Button {
-            sheet = .history(g)
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "trophy.fill")
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(Palette.gold)
-                    .frame(width: 38, height: 38)
-                    .background(Palette.gold.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L("سجل الأبطال"))
-                        .font(.system(size: 15, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
-                    Text(L("التحديات اللي خلصت ومين فاز فيها"))
-                        .font(.system(size: 12, design: .rounded))
-                        .foregroundStyle(Palette.text2)
-                }
-                Spacer()
-                Image(systemName: "chevron.forward")
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(Palette.text3)
-            }
-            .padding(14)
-            .glassCard(radius: 18, tint: Palette.gold)
-        }
-        .buttonStyle(.plain)
-    }
-
     // MARK: - البروفايل
 
     private var profileEditor: some View {
@@ -782,12 +819,10 @@ struct FriendsView: View {
             Text(L("عرّف بنفسك"))
                 .font(.system(size: 16, weight: .bold, design: .rounded))
                 .foregroundStyle(.white)
-            InputField(title: L("اسمك (يطلع لأخوياك في القروب)"), text: $friends.name, placeholder: L("مثلا: أبو فلان"))
-            if ContentFilter.isBad(friends.name) {
-                Text(L("الاسم فيه كلمة غير مناسبة، بيطلع للناس «مستخدم»"))
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
-                    .foregroundStyle(Palette.orange)
-            }
+            NameEditor()
+            Text(L("تقدر تغيّره بعدين من الإعدادات"))
+                .font(.system(size: 12, design: .rounded))
+                .foregroundStyle(Palette.text3)
             if editingProfile && friends.hasName {
                 Button(L("تم")) {
                     hideKeyboard()
@@ -798,47 +833,6 @@ struct FriendsView: View {
         }
         .padding(16)
         .glassCard()
-    }
-
-    private var profileCard: some View {
-        let level = health.progress.level.level
-        return HStack(spacing: 12) {
-            MemberAvatar(name: friends.trimmedName, level: level, plus: plus.active, size: 48)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(friends.trimmedName)
-                    .font(.system(size: 17, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                Text(L("%1$@ · مستوى %2$@", "\(Rank.of(level: level).title)", "\(Fmt.num(level))"))
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
-                    .foregroundStyle(Rank.of(level: level).primary)
-            }
-            Spacer(minLength: 0)
-            if !plus.active {
-                Button {
-                    sheet = .plus
-                } label: {
-                    Label(L("بلس"), systemImage: "crown.fill")
-                        .font(.system(size: 12, weight: .heavy, design: .rounded))
-                        .foregroundStyle(Color(hex: 0x3A2600))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(Palette.gold, in: Capsule())
-                }
-                .buttonStyle(.plain)
-            }
-            Button {
-                editingProfile = true
-            } label: {
-                Image(systemName: "pencil")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.85))
-                    .frame(width: 34, height: 34)
-                    .background(Color.white.opacity(0.07), in: Circle())
-            }
-        }
-        .padding(14)
-        .glassCard(tint: plus.active ? Palette.gold : Palette.blue)
     }
 
     /// موافقة على المشاركة (قبل أي إرسال للسيرفر)

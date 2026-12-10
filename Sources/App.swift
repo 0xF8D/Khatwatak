@@ -6,6 +6,7 @@ import UIKit
 
 @main
 struct DarbakApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var settings = AppSettings.shared
     @StateObject private var health = HealthStore.shared
     @StateObject private var walk = WalkMode.shared
@@ -18,6 +19,7 @@ struct DarbakApp: App {
         ThemeStore.shared.applyUIKit()
         // التحديث بالخلفية: لازم يتسجل أول ما يشتغل التطبيق
         BackgroundSync.shared.launch()
+        WatchSync.shared.activate()
     }
 
     var body: some Scene {
@@ -27,11 +29,11 @@ struct DarbakApp: App {
                 .task {
                     health.start()
                     friends.start()
-                    UpdateChecker.shared.check()
                     RemoteConfig.shared.refresh(force: true)
                     Reminder.requestAuthorization()
                     _ = PlusStore.shared
                     await CommunityStore.shared.refreshStatus()
+                    PushManager.shared.send()
                 }
                 .onReceive(timer) { _ in
                     health.tick()
@@ -45,9 +47,9 @@ struct DarbakApp: App {
                     if new == .active {
                         health.tick(force: true)
                         Task { await friends.sync(force: true) }
-                        UpdateChecker.shared.check()
                         RemoteConfig.shared.refresh()
                         WaterStore.shared.refreshDay()
+                        WatchSync.shared.push()
                     }
                     if new == .background {
                         health.pushWidget(force: true)
@@ -88,8 +90,14 @@ struct RootView: View {
     @State private var showOnboarding = false
     @State private var splash = true
     @ObservedObject private var community = CommunityStore.shared
+    @ObservedObject private var streak = StreakStore.shared
 
-    private var locked: Bool { config.mustUpdate && !friends.isAdmin }
+    struct ShareDay: Identifiable {
+        let days: Int
+        var id: Int { days }
+    }
+
+    private var locked: Bool { (config.mustUpdate || config.maintenance) && !friends.isAdmin }
 
     var body: some View {
         TabView(selection: $tab) {
@@ -113,11 +121,14 @@ struct RootView: View {
         // الثيم تغير: نعيد بناء الواجهة بالألوان الجديدة
         .id(theme.current)
         .overlay { CelebrationHost() }
+        // ملخص السنة: يطلع يوم ١ يناير أول ما تفتح التطبيق
+        .overlay { YearRecapHost(ready: !splash && !showOnboarding && !locked) }
         // تحديث إجباري: التطبيق يتغبش وراه ويوقف
         .blur(radius: locked ? 18 : 0)
         .allowsHitTesting(!locked)
         .animation(.easeInOut(duration: 0.35), value: locked)
         .overlay { ForceUpdateGate() }
+        .overlay { MaintenanceGate() }
         .overlay {
             if splash {
                 SplashView()
@@ -127,7 +138,20 @@ struct RootView: View {
         .task {
             try? await Task.sleep(nanoseconds: 1_300_000_000)
             withAnimation(.easeOut(duration: 0.35)) { splash = false }
+            YearRecap.scheduleNotification()
             if !Onboarding.accepted { showOnboarding = true }
+        }
+        .sheet(isPresented: $community.showPioneer) {
+            if let n = community.pioneer {
+                PioneerSheet(number: n, name: friends.trimmedName, joined: community.pioneerAt, isMe: true)
+                    .appEnvironment()
+                    .presentationDetents([.large])
+            }
+        }
+        .sheet(item: Binding(get: { streak.shareDay.map { ShareDay(days: $0) } }, set: { streak.shareDay = $0?.days })) { s in
+            StreakShareSheet(days: s.days)
+                .appEnvironment()
+                .presentationDetents([.large])
         }
         .sheet(isPresented: $community.showGift) {
             GiftThemeSheet()
