@@ -1,0 +1,16 @@
+# Xcode / XcodeGen
+Darbak.xcodeproj/
+*.xcworkspace/
+DerivedData/
+build/
+*.xcarchive
+*.ipa
+
+# أسرار (تنكتب وقت البناء من GitHub Secrets)
+# Sources/CloudSecrets.swift يبقى فاضي في الريبو
+
+# نظام
+.DS_Store
+*.log
+Payload/
+ExportOptions.plist

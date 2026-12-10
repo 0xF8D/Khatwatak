@@ -8,7 +8,7 @@
 
 <a href="https://apps.apple.com/app/id6843094908"><img src="https://img.shields.io/badge/App_Store-حمّله_الحين-22E1FF?style=for-the-badge&logo=apple&logoColor=white" alt="Download on the App Store"></a>
 
-iOS 16.2+ · iPhone · by **0xF8D** · **Voidenns** · Saudi Made
+iOS 16.2+ · iPhone · Apple Watch · by **0xF8D** · **Voidenns** · Saudi Made
 
 </div>
 
@@ -22,6 +22,7 @@ iOS 16.2+ · iPhone · by **0xF8D** · **Voidenns** · Saudi Made
 
 ## المميزات
 
+- **تطبيق ساعة أبل ⌚**: خطواتك ومسافتك وسعراتك، زر موية بضغطة، وترتيب قروبك اليوم، وتعقيدات لوجه الساعة
 - **خطوات مباشرة** من «صحتي» (الجوال والساعة)
 - **مستويات** بست رتب على شكل أحجار كريمة: برونزي، فضي، ذهبي، ياقوتي، ملكي، ماسي 💎
 - **تحديات** أسبوعية وشهرية
@@ -76,13 +77,13 @@ iOS 16.2+ · iPhone · by **0xF8D** · **Voidenns** · Saudi Made
 
 ## البناء
 
-SwiftUI + XcodeGen، ويتبنى تلقائي على GitHub Actions مع كل تحديث على `main`. القروبات تشتغل على Supabase (`supabase/schema.sql` ثم `admin.sql` ثم `account.sql` ثم `groups.sql` ثم `plus.sql` ثم `v5.sql` ثم `v6.sql` ثم `v7.sql` ثم `v8.sql` ثم `v9.sql`)، والإشعارات وحماية بلس على Edge Functions (`supabase/functions`).
+SwiftUI + XcodeGen، ويتبنى تلقائي على GitHub Actions مع كل تحديث على `main`. القروبات تشتغل على Supabase (`supabase/schema.sql` ثم `admin.sql` ثم `account.sql` ثم `groups.sql` ثم `plus.sql` ثم `v5.sql` ثم `v6.sql` ثم `v7.sql` ثم `v8.sql` ثم `v9.sql` ثم `v10.sql` ثم `v11.sql`)، والإشعارات وحماية بلس على Edge Functions (`supabase/functions`).
 
 ---
 
 ## English
 
-**Khatwatak** is a step counter for iPhone with levels, weekly and monthly challenges, and groups (join with an 8-character code, live leaderboard, group challenges on steps, floors, distance or goal days, public or private groups with join requests). Steps come from Apple Health (iPhone + Apple Watch). Only your name, level and daily totals are shared, and only with your groups.
+**Khatwatak** is a step counter for iPhone with levels, weekly and monthly challenges, and groups (join with an 8-character code, live leaderboard, group challenges on steps, floors, distance or goal days, public or private groups with join requests). There is an Apple Watch app (steps, one-tap water, group ranking, watch face complications). Steps come from Apple Health (iPhone + Apple Watch). Only your name, level and daily totals are shared, and only with your groups.
 
 [Download on the App Store](https://apps.apple.com/app/id6843094908).
 
