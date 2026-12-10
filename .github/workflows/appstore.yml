@@ -73,6 +73,19 @@ jobs:
                   print("revoked", kind, names.strip())
               else:
                   print("kept", kind, names.strip())
+          # ملفات توقيع الساعة القديمة: تنحذف وتنسوى من جديد بالصلاحيات الحالية
+          for pr in call("GET", "https://api.appstoreconnect.apple.com/v1/profiles?limit=200")["data"]:
+              n = pr["attributes"].get("name") or ""
+              if "watchkitapp" in n:
+                  call("DELETE", "https://api.appstoreconnect.apple.com/v1/profiles/" + pr["id"])
+                  print("removed profile", n)
+          r = call("GET", "https://api.appstoreconnect.apple.com/v1/bundleIds?limit=200&include=bundleIdCapabilities")
+          caps = {c["id"]: c["attributes"]["capabilityType"] for c in r.get("included", [])}
+          for b in r["data"]:
+              ident = b["attributes"]["identifier"]
+              if "watchkitapp" in ident:
+                  ids = [x["id"] for x in b["relationships"]["bundleIdCapabilities"].get("data", [])]
+                  print(ident, [caps.get(i) for i in ids])
           PY
 
       - name: Generate Xcode project
