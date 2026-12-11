@@ -119,6 +119,9 @@ struct AdminView: View {
                                     PlusAdminCard(extras: e, act: act)
                                 }
                                 PreviewFreeCard()
+                                if let m = more {
+                                    NotifyPurchasesAdminCard(more: m, act: act)
+                                }
                                 if let m = more, !(m.money.plusStrict ?? false) {
                                     // تختفي أول ما تتشغل: بعدها حماية بلس شغالة دايم
                                     PlusStrictAdminCard(more: m, act: act)

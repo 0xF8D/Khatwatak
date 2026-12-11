@@ -24,6 +24,7 @@ struct AdminMore: Decodable {
         let maintenance: Bool
         let maintenanceText: String?
         let plusStrict: Bool?
+        let notifyPurchases: Bool?
     }
 
     struct Special: Decodable {
@@ -629,6 +630,38 @@ struct BroadcastAdminCard: View {
 }
 
 // MARK: - حماية بلس
+
+struct NotifyPurchasesAdminCard: View {
+    let more: AdminMore
+    let act: AdminAction
+    @State private var on = true
+    @State private var filled = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Toggle(isOn: Binding(get: { on }, set: { v in
+                on = v
+                Task { await act("darbak_admin_set_notify_purchases", ["p_on": v], v ? "تشغّلت إشعارات الاشتراكات" : "انطفت إشعارات الاشتراكات") }
+            })) {
+                Label("إشعار أول ما أحد يشترك 🔔", systemImage: "bell.badge.fill")
+                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+            }
+            .tint(Palette.green)
+            Text("يجيك إشعار فوري باسم كل مشترك جديد. لو كثرت الاشتراكات بعدين وصارت تزعجك، طفّها من هنا.")
+                .font(.system(size: 11, design: .rounded))
+                .foregroundStyle(Palette.text2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(16)
+        .glassCard(tint: Palette.green)
+        .onAppear {
+            guard !filled else { return }
+            filled = true
+            on = more.money.notifyPurchases ?? true
+        }
+    }
+}
 
 struct PlusStrictAdminCard: View {
     let more: AdminMore

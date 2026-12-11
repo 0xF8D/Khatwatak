@@ -3,6 +3,10 @@
 -- شغّل هذا الملف مرة وحدة في Supabase (SQL Editor ← New query ← الصق ← Run) بعد v9.sql.
 -- تقدر تعيد تشغيله بدون مشاكل.
 
+-- زر تشغيل/إطفاء إشعارات الاشتراكات (افتراضي: شغّال). لو التطبيق اشتهر وكثرت
+-- الاشتراكات تقدر تطفيه من اللوحة وقتها عشان ما تزعجك.
+alter table public.darbak_config add column if not exists notify_purchases boolean not null default true;
+
 -- ─── إشعار اشتراك جديد للأدمن ───
 -- يرسل إشعار فوري (APNs) لكل أدمن مسجّل جواله، أول ما ينضاف اشتراك جديد فعلاً.
 -- التجريبي (sandbox / TestFlight) ينوصل بعد بس معلّم «تجريبي» عشان تعرف إنه اختبار.
@@ -17,6 +21,8 @@ declare
   tag_ar  text := case when is_sb then ' (تجريبي)' else '' end;
   tag_en  text := case when is_sb then ' (sandbox)' else '' end;
 begin
+  -- لو مطفّي من اللوحة ما نرسل شي
+  if not (select notify_purchases from darbak_config where id = 1) then return; end if;
   select * into buyer from darbak_profiles where id = p_member;
   if p_product = 'com.f8d.steps.plus.offer' then
     prod_ar := 'العرض'; prod_en := 'the offer';
@@ -108,7 +114,7 @@ begin
       from (select * from darbak_purchases order by purchased_at desc limit 300) pu
       left join darbak_profiles pr on pr.id = pu.member_id), '[]'::jsonb),
     'money', (select jsonb_build_object('regular', price_regular, 'offer', price_offer, 'vat', vat_pct, 'fee', fee_pct,
-                                        'plusStrict', plus_strict,
+                                        'plusStrict', plus_strict, 'notifyPurchases', notify_purchases,
                                         'maintenance', maintenance, 'maintenanceText', maintenance_text)
               from darbak_config where id = 1),
     'special', (select jsonb_build_object('active', active, 'title', title, 'target', target,
@@ -130,4 +136,12 @@ begin
                        order by l.at desc)
       from (select * from darbak_admin_log order by at desc limit 100) l), '[]'::jsonb)
   );
+end $$;
+
+-- ─── زر إشعارات الاشتراكات (للأدمن) ───
+create or replace function public.darbak_admin_set_notify_purchases(p_id uuid, p_secret text, p_on boolean)
+returns void language plpgsql security definer set search_path = public, extensions as $$
+begin
+  perform darbak_admin_check(p_id, p_secret);
+  update darbak_config set notify_purchases = coalesce(p_on, true), updated_at = now() where id = 1;
 end $$;
