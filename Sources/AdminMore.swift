@@ -6,10 +6,14 @@
 import SwiftUI
 
 struct AdminMore: Decodable {
-    struct Purchase: Decodable {
+    struct Purchase: Decodable, Identifiable {
         let day: String
         let product: String
         let sandbox: Bool?
+        let at: Double?
+        let name: String?
+        let emoji: String?
+        var id: String { "\(at ?? 0)-\(name ?? "")-\(product)" }
     }
 
     struct Money: Decodable {
@@ -183,12 +187,64 @@ struct EarningsAdminView: View {
                 .glassCard(radius: 16)
             }
 
+            let subs = more.purchases
+                .filter { inPeriod($0.day) }
+                .sorted { ($0.at ?? 0) > ($1.at ?? 0) }
+            if !subs.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Label("المشتركون", systemImage: "person.2.fill")
+                            .font(.system(size: 14, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white)
+                        Spacer()
+                        Text(Fmt.num(subs.count))
+                            .font(.system(size: 13, weight: .heavy, design: .rounded))
+                            .foregroundStyle(Palette.text2)
+                    }
+                    ForEach(subs) { subRow($0) }
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .glassCard(radius: 16)
+            }
+
             Text("الأرقام تقديرية: السعر من أبل، ناقص ضريبة ١٥٪ وعمولة أبل ١٥٪. الرسمي في App Store Connect ← Payments and Financial Reports.")
                 .font(.system(size: 11, design: .rounded))
                 .foregroundStyle(Palette.text3)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .task { if plus.products.isEmpty { await plus.loadProducts() } }
+    }
+
+    private func subRow(_ p: AdminMore.Purchase) -> some View {
+        let isOffer = p.product == PlusStore.offerID
+        let sb = p.sandbox ?? false
+        return HStack(spacing: 10) {
+            Text(p.emoji ?? "🦁").font(.system(size: 20))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(p.name ?? "—")
+                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                Text(p.day)
+                    .font(.system(size: 11, design: .rounded))
+                    .foregroundStyle(Palette.text3)
+            }
+            Spacer()
+            if sb {
+                Text("تجريبي")
+                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                    .foregroundStyle(Palette.text2)
+                    .padding(.horizontal, 7).padding(.vertical, 3)
+                    .background(Palette.text3.opacity(0.18), in: Capsule())
+            }
+            Text(isOffer ? "العرض" : "العادي")
+                .font(.system(size: 11, weight: .bold, design: .rounded))
+                .foregroundStyle(isOffer ? Palette.pink : Palette.gold)
+                .padding(.horizontal, 9).padding(.vertical, 4)
+                .background((isOffer ? Palette.pink : Palette.gold).opacity(0.16), in: Capsule())
+        }
+        .padding(.vertical, 2)
     }
 
     private func countTile(_ title: String, _ n: Int, _ price: String, _ c: Color) -> some View {
