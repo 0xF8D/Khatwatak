@@ -269,6 +269,15 @@ final class FriendStore: ObservableObject {
         }
         emoji = d.string(forKey: "profileEmoji") ?? "🦁"
         consented = d.bool(forKey: "shareConsent")
+        // ترحيل مرة وحدة: من وافق على الشروط من قبل، نفعّل له المشاركة تلقائيًا
+        // (المشاركة مفصحٌ عنها بصفحة الموافقة، ويقدر يخفي ظهوره من الإعدادات)
+        if !d.bool(forKey: "consentMigrated") {
+            d.set(true, forKey: "consentMigrated")
+            if UserDefaults.standard.integer(forKey: Onboarding.key) >= Onboarding.version && !consented {
+                consented = true
+                d.set(true, forKey: "shareConsent")
+            }
+        }
         selectedCode = d.string(forKey: "selectedGroup")
         if let id = d.string(forKey: "profileID"), UUID(uuidString: id) != nil {
             myID = id.lowercased()

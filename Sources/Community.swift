@@ -108,7 +108,8 @@ final class CommunityStore: ObservableObject {
     private var pendingInvite: String?
 
     init() {
-        board = d.bool(forKey: "boardOn")
+        // الظهور في الصدارة العامة مفعّل افتراضيًا للجديد (يقدر يطفيه من الإعدادات)
+        if let v = d.object(forKey: "boardOn") as? Bool { board = v } else { board = true }
         invited = d.integer(forKey: "invitedCount")
         blocked = Set(d.stringArray(forKey: "blockedUsers") ?? [])
         var set = Set(d.stringArray(forKey: "bonusThemes") ?? [])
@@ -194,6 +195,16 @@ final class CommunityStore: ObservableObject {
             self.cache[period] = b
             if let on = b.on { self.board = on }
         }
+    }
+
+    /// ترحيل مرة وحدة: نفعّل ظهور المستخدم في الصدارة العامة (بعد ما يوافق على المشاركة).
+    /// ينتظر لين تصير الموافقة والاسم جاهزين، وبعدها يشغّله مرة وحدة بس.
+    func migrateBoardDefaultOn() async {
+        guard !d.bool(forKey: "boardMigrated") else { return }
+        let f = FriendStore.shared
+        guard Cloud.isConfigured, f.consented, f.hasName else { return }
+        d.set(true, forKey: "boardMigrated")
+        await setBoard(true)
     }
 
     func setBoard(_ on: Bool) async {

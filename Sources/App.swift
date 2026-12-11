@@ -33,6 +33,7 @@ struct DarbakApp: App {
                     Reminder.requestAuthorization()
                     _ = PlusStore.shared
                     await CommunityStore.shared.refreshStatus()
+                    await CommunityStore.shared.migrateBoardDefaultOn()
                     PushManager.shared.send()
                 }
                 .onReceive(timer) { _ in

@@ -25,6 +25,13 @@ struct OnboardingView: View {
     @State private var agreed = Onboarding.accepted
     @State private var finished = false
     @ObservedObject private var apple = AppleAccount.shared
+    @ObservedObject private var friends = FriendStore.shared
+    @State private var pname = ""
+
+    /// الاسم لازم ٣ حروف أو أكثر عشان يكمل
+    private var nameOK: Bool {
+        pname.trimmingCharacters(in: .whitespacesAndNewlines).count >= 3
+    }
 
     private struct Page {
         let icon: String
@@ -69,6 +76,11 @@ struct OnboardingView: View {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { finish() }
                 }
                 .onAppear {
+                    // لو عنده اسم حقيقي من قبل (مو Walker التلقائي) نعبّيه له
+                    if pname.isEmpty {
+                        let cur = friends.trimmedName
+                        if !cur.isEmpty && !cur.hasPrefix("Walker") { pname = cur }
+                    }
                     // انبنت من جديد وأنت مسجل بأبل: لا تعيد الترحيب
                     if Onboarding.accepted && apple.linked {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { finish() }
@@ -88,13 +100,18 @@ struct OnboardingView: View {
                     Button {
                         Haptics.tap()
                         Onboarding.accept()
+                        // الاسم + تفعيل المشاركة: من الحين يظهر في الصدارة
+                        let nm = String(pname.trimmingCharacters(in: .whitespacesAndNewlines).prefix(24))
+                        friends.name = nm
+                        friends.consented = true
+                        Task { await friends.sync(force: true) }
                         withAnimation { page += 1 }
                     } label: {
                         Text(L("التالي"))
                     }
                     .buttonStyle(NeonButtonStyle(colors: [Palette.cyan, Palette.blue]))
-                    .disabled(!agreed)
-                    .opacity(agreed ? 1 : 0.5)
+                    .disabled(!(agreed && nameOK))
+                    .opacity(agreed && nameOK ? 1 : 0.5)
                     .padding(.horizontal, 24)
                     .padding(.bottom, 24)
                 } else {
@@ -158,9 +175,30 @@ struct OnboardingView: View {
                 .font(.system(size: 26, weight: .heavy, design: .rounded))
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
+
+            // الاسم إجباري: يطلع في القروب والصدارة
+            VStack(alignment: .leading, spacing: 6) {
+                Label(L("اسمك"), systemImage: "person.fill")
+                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                TextField("", text: $pname, prompt: Text(L("اكتب اسمك")).foregroundColor(Palette.text3))
+                    .textInputAutocapitalization(.words)
+                    .disableAutocorrection(true)
+                    .font(.system(size: 17, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 14).padding(.vertical, 12)
+                    .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14))
+                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(Palette.cyan.opacity(nameOK ? 0.5 : 0.18), lineWidth: 1))
+                Text(L("يطلع لأخوياك في القروب والصدارة"))
+                    .font(.system(size: 12, design: .rounded))
+                    .foregroundStyle(Palette.text3)
+            }
+            .padding(14)
+            .glassCard()
+
             VStack(alignment: .leading, spacing: 12) {
                 point("iphone", L("خطواتك تنقرا من «صحتي» وتبقى في جوالك."))
-                point("person.3.fill", L("لو دخلت قروب أو الصدارة، ينرسل اسمك ومجموع خطواتك اليومي بس، وبموافقتك."))
+                point("person.3.fill", L("اسمك ومجموع خطواتك اليومي يظهرون في الصدارة والقروبات (تقدر تخفي ظهورك أي وقت من الإعدادات)."))
                 point("nosign", L("ما فيه إعلانات ولا تتبع، وما نبيع بياناتك."))
                 point("bell.fill", L("نرسل لك إشعارات عن قروبك، وأخبار وتحديات خطوتك. تقدر توقفها أي وقت من الإعدادات."))
                 point("trash.fill", L("تقدر تحذف حسابك وبياناتك أي وقت من الإعدادات."))
