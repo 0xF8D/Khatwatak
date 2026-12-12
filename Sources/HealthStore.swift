@@ -103,10 +103,6 @@ final class HealthStore: ObservableObject {
     private var archive: [Date: Int] = StepArchive.load()
     private var liveDay = Date.distantPast
     private var liveSteps = 0
-    /// رقم الصحة لليوم آخر مرة قريناه، وكم كان العداد المباشر وقتها.
-    /// لو الصحة أكبر (فيها خطوات الساعة)، نزيد عليها اللي مشيته بعدها من عداد الجوال على طول
-    private var lastHkToday = -1
-    private var liveAtHk = 0
     /// أعلى رقم طلع لك اليوم (الرقم ما ينزل وأنت تمشي)
     private var shownToday = 0
     private var shownDay = Date.distantPast
@@ -446,8 +442,6 @@ final class HealthStore: ObservableObject {
         livePedometer.stopUpdates()
         liveDay = day
         liveSteps = 0
-        lastHkToday = -1
-        liveAtHk = 0
         liveDistanceM = 0
         liveFloors = 0
         livePedometer.startUpdates(from: day) { [weak self] data, _ in
@@ -549,21 +543,12 @@ final class HealthStore: ObservableObject {
         for (d, n) in archive where d < t && (hkSteps[d] ?? 0) == 0 && n > (m[d] ?? 0) {
             m[d] = n
         }
-        // اليوم: الأكبر (الصحة تتأخر شوي، والعداد مباشر)
+        // اليوم: الأكبر بين الصحة والعدّاد المباشر — بدون جمع فوق بعض، عشان ما نكرّر
+        // خطوات الساعة (الصحة أصلاً تجمع الجوال + الساعة). كذا الرقم يطابق «صحتي»،
+        // ويظل يتحدث مباشرة وأنت تمشي عن طريق عدّاد الجوال.
         if let p = pedSteps[t], p > (m[t] ?? 0) { m[t] = p }
         if liveDay == t, liveSteps > (m[t] ?? 0) {
             m[t] = liveSteps
-        }
-        // الصحة متقدمة على عداد الجوال (خطوات الساعة): نضيف عليها خطواتك الجديدة مباشرة
-        // بدل ما ننتظر الصحة تتحدث
-        if liveDay == t {
-            let hkT = max(hkSteps[t] ?? 0, pedSteps[t] ?? 0)
-            if hkT != lastHkToday || liveSteps < liveAtHk {
-                lastHkToday = hkT
-                liveAtHk = liveSteps
-            }
-            let boosted = hkT + max(liveSteps - liveAtHk, 0)
-            if boosted > (m[t] ?? 0) { m[t] = boosted }
         }
         // الرقم يطلع بس لفوق خلال اليوم
         if shownDay != t { shownDay = t; shownToday = 0 }
