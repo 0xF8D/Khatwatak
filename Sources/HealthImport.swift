@@ -47,12 +47,15 @@ enum StepArchive {
 final class HealthExportParser: NSObject, XMLParserDelegate {
     private var perDay: [String: [String: Double]] = [:]
     private(set) var records = 0
+    /// الملف فيه تعريف كيانات (ENTITY) — رفض فوري: حماية من هجوم تضخم الكيانات
+    private var rejected = false
 
     func parse(url: URL) -> [Date: Int]? {
         guard let parser = XMLParser(contentsOf: url) else { return nil }
         parser.delegate = self
         parser.shouldResolveExternalEntities = false
         let ok = parser.parse()
+        if rejected { return nil }
         guard ok || records > 0 else { return nil }
         var out: [Date: Int] = [:]
         for (day, sources) in perDay {
@@ -73,5 +76,22 @@ final class HealthExportParser: NSObject, XMLParserDelegate {
         let source = attributeDict["sourceName"] ?? "?"
         perDay[day, default: [:]][source, default: 0] += value
         records += 1
+    }
+
+    // أي تعريف كيان (ENTITY) = ملف مشبوه. ملف أبل الأصلي ما فيه كيانات،
+    // بس هجوم «تضخم الكيانات» يعتمد عليها. نوقف القراءة فورًا.
+    func parser(_ parser: XMLParser, foundInternalEntityDeclarationWithName name: String, value: String?) {
+        rejected = true
+        parser.abortParsing()
+    }
+
+    func parser(_ parser: XMLParser, foundExternalEntityDeclarationWithName name: String, publicID: String?, systemID: String?) {
+        rejected = true
+        parser.abortParsing()
+    }
+
+    func parser(_ parser: XMLParser, foundUnparsedEntityDeclarationWithName name: String, publicID: String?, systemID: String?, notationName: String?) {
+        rejected = true
+        parser.abortParsing()
     }
 }
