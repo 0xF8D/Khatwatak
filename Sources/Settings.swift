@@ -260,27 +260,26 @@ struct SettingsView: View {
                     .environment(\.layoutDirection, .leftToRight)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
+
+            // زر دائم: يطلب إذن الصحة ويسحب كل الأيام (٥ سنين)، ولو الإذن مرفوض يفتح الصحة
+            if health.access != .unavailable {
+                Button {
+                    Haptics.tap()
+                    let denied = (health.access == .noHistory || health.access == .blocked)
+                    health.retryHealth()
+                    if denied, let url = URL(string: "x-apple-health://") { openURL(url) }
+                } label: {
+                    Label(health.access == .ok ? L("حدّث بيانات صحتي · كل الأيام")
+                                               : L("اربط بيانات صحتي · كل الأيام"),
+                          systemImage: "heart.text.square.fill")
+                }
+                .buttonStyle(SoftButtonStyle(color: Palette.pink))
+                Text(L("نسحب كل أيامك من «الصحة» (حتى ٥ سنين) — الجوال والساعة."))
+                    .font(.system(size: 11, design: .rounded))
+                    .foregroundStyle(Palette.text3)
+            }
             if health.access == .noHistory || health.access == .blocked || health.access == .unavailable {
                 importSection
-            }
-            if health.access == .noHistory || health.access == .blocked {
-                HStack(spacing: 8) {
-                    if health.access == .noHistory {
-                        Button {
-                            if let url = URL(string: "x-apple-health://") { openURL(url) }
-                        } label: {
-                            Label(L("افتح الصحة"), systemImage: "heart.fill")
-                        }
-                        .buttonStyle(SoftButtonStyle(color: Palette.pink))
-                    }
-                    Button {
-                        Haptics.tap()
-                        health.retryHealth()
-                    } label: {
-                        Label(L("جرب مرة ثانية"), systemImage: "arrow.clockwise")
-                    }
-                    .buttonStyle(SoftButtonStyle(color: Palette.cyan))
-                }
             }
         }
         .padding(16)

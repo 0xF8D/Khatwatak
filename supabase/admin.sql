@@ -115,7 +115,7 @@ begin
     'weekSteps',    (select coalesce(sum(x), 0) from darbak_profiles p, unnest(p.days) x where p.week_start = wk),
     'versions', coalesce((
       select jsonb_agg(jsonb_build_object('version', v, 'count', n) order by n desc)
-      from (select coalesce(app_version, 'قديمة') v, count(*) n from darbak_profiles group by 1) t
+      from (select coalesce(app_version, 'ما زامن') v, count(*) n from darbak_profiles group by 1) t
     ), '[]'::jsonb),
     'users_list', coalesce((
       select jsonb_agg(jsonb_build_object(

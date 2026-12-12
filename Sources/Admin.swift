@@ -392,7 +392,7 @@ struct AdminView: View {
                             .frame(width: 40, alignment: .trailing)
                     }
                 }
-                Text("«قديمة» = نسخ قبل 2.8 (ما ترسل رقمها)")
+                Text("«ما زامن» = ما شارك بياناته بعد (يتصحح أول ما يفتح التطبيق)، أو نسخة قبل 2.8")
                     .font(.system(size: 11, design: .rounded))
                     .foregroundStyle(Palette.text3)
             }
