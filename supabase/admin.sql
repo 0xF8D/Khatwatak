@@ -124,7 +124,10 @@ begin
         'updated', extract(epoch from p.updated_at)::bigint,
         'groups', (select count(*) from darbak_members m where m.member_id = p.id),
         'weekSteps', case when p.week_start = wk then (select coalesce(sum(x), 0) from unnest(p.days) x) else 0 end,
-        'admin', exists (select 1 from darbak_admins a where a.member_id = p.id)
+        'admin', exists (select 1 from darbak_admins a where a.member_id = p.id),
+        'plus', coalesce(p.plus, false),
+        'plusV', coalesce(p.plus_verified, false),
+        'plusG', coalesce(p.plus_granted, false)
       ) order by p.updated_at desc)
       from (select * from darbak_profiles order by updated_at desc limit 300) p
     ), '[]'::jsonb),

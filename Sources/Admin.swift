@@ -23,6 +23,9 @@ struct AdminStats: Decodable {
         let groups: Int
         let weekSteps: Int
         let admin: Bool
+        var plus: Bool? = nil        // مشترك (شراء أو هدية)
+        var plusV: Bool? = nil       // تحقق من أبل
+        var plusG: Bool? = nil       // بلس مجاني (هدية)
     }
 
     struct Group: Decodable, Identifiable {
@@ -73,6 +76,7 @@ struct AdminView: View {
     @State private var filled = false
     @State private var tab = 0
     @State private var search = ""
+    @State private var subsOnly = false   // فلتر: المشتركين بس
 
     @State private var minVersion = ""
     @State private var updateMessage = ""
@@ -508,9 +512,17 @@ struct AdminView: View {
 
     private func usersList(_ s: AdminStats) -> some View {
         let q = search.trimmingCharacters(in: .whitespaces)
-        let list = q.isEmpty ? s.users_list : s.users_list.filter { $0.name.localizedCaseInsensitiveContains(q) }
+        let subsCount = s.users_list.filter { $0.plus == true }.count
+        let base = q.isEmpty ? s.users_list : s.users_list.filter { $0.name.localizedCaseInsensitiveContains(q) }
+        let list = subsOnly ? base.filter { $0.plus == true } : base
         return VStack(alignment: .leading, spacing: 10) {
             InputField(title: "دور بالاسم", text: $search, placeholder: "اسم الشخص")
+            // فلتر: الكل / المشتركين بس
+            Picker("", selection: $subsOnly) {
+                Text("الكل").tag(false)
+                Text("المشتركين 👑 (\(Fmt.num(subsCount)))").tag(true)
+            }
+            .pickerStyle(.segmented)
             Text("\(Fmt.num(list.count)) شخص · الأحدث نشاطا فوق")
                 .font(.system(size: 12, design: .rounded))
                 .foregroundStyle(Palette.text3)
@@ -531,6 +543,15 @@ struct AdminView: View {
                                     .padding(.horizontal, 6)
                                     .padding(.vertical, 2)
                                     .background(Palette.gold.opacity(0.15), in: Capsule())
+                            }
+                            if u.plus == true {
+                                // 👑 مشترك · ✓ متحقق من أبل · 🎁 بلس مجاني
+                                Text(u.plusG == true ? "بلس 🎁" : (u.plusV == true ? "بلس ✓" : "بلس 👑"))
+                                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                                    .foregroundStyle(Palette.gold)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Palette.gold.opacity(0.18), in: Capsule())
                             }
                         }
                         Text("مستوى \(Fmt.num(u.level)) · نسخة \(u.version) · \(Fmt.num(u.groups)) مجموعات")
