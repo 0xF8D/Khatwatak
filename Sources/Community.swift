@@ -200,10 +200,11 @@ final class CommunityStore: ObservableObject {
     /// ترحيل مرة وحدة: نفعّل ظهور المستخدم في الصدارة العامة (بعد ما يوافق على المشاركة).
     /// ينتظر لين تصير الموافقة والاسم جاهزين، وبعدها يشغّله مرة وحدة بس.
     func migrateBoardDefaultOn() async {
-        guard !d.bool(forKey: "boardMigrated") else { return }
+        // مفتاح جديد (v2): نعيد التشغيل مرة وحدة للكل عشان يظهر الجميع في الصدارة تلقائيًا
+        guard !d.bool(forKey: "boardMigrated_v2") else { return }
         let f = FriendStore.shared
         guard Cloud.isConfigured, f.consented, f.hasName else { return }
-        d.set(true, forKey: "boardMigrated")
+        d.set(true, forKey: "boardMigrated_v2")
         await setBoard(true)
     }
 

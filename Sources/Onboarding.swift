@@ -78,13 +78,16 @@ struct OnboardingView: View {
                 }
                 .tabViewStyle(.page(indexDisplayMode: .always))
                 .onChange(of: page) { p in
+                    hideKeyboard()   // ينتقل لصفحة ثانية: نقفل الكيبورد تلقائيًا
                     // ما يتعدى صفحة الموافقة إلا بالاسم والموافقة — حتى لو لف بإصبعه
-                    if p > consentTag {
-                        if agreed && nameOK {
-                            commitConsent()
-                        } else {
-                            withAnimation { page = consentTag }
-                        }
+                    if p > consentTag && !(agreed && nameOK) {
+                        withAnimation { page = consentTag }
+                        return
+                    }
+                    if p > consentTag { commitConsent() }
+                    // صفحة الصحة إجبارية: ما يتعداها إلا بعد ما يضغط «اربط صحتي»
+                    if p > healthTag && !healthAsked {
+                        withAnimation { page = healthTag }
                     }
                 }
                 .onChange(of: apple.linked) { linked in
@@ -128,12 +131,16 @@ struct OnboardingView: View {
                     .padding(.horizontal, 24)
                     .padding(.bottom, 24)
                 } else if page == healthTag {
+                    // إجباري: الزر مقفل لين يضغط «اربط صحتي» ويختار من شاشة أبل
                     Button {
+                        hideKeyboard()
                         withAnimation { page += 1 }
                     } label: {
-                        Text(healthOK ? L("التالي") : L("تخطي"))
+                        Text(L("التالي"))
                     }
-                    .buttonStyle(NeonButtonStyle(colors: healthOK ? [Palette.cyan, Palette.blue] : [Palette.text3, Palette.text3]))
+                    .buttonStyle(NeonButtonStyle(colors: healthAsked ? [Palette.cyan, Palette.blue] : [Palette.text3, Palette.text3]))
+                    .disabled(!healthAsked)
+                    .opacity(healthAsked ? 1 : 0.5)
                     .padding(.horizontal, 24)
                     .padding(.bottom, 24)
                 } else {
@@ -160,7 +167,11 @@ struct OnboardingView: View {
         let nm = String(pname.trimmingCharacters(in: .whitespacesAndNewlines).prefix(24))
         friends.name = nm
         friends.consented = true
-        Task { await friends.sync(force: true) }
+        Task {
+            await friends.sync(force: true)
+            // الموافقة = الظهور في الصدارة تلقائيًا (يقدر يخفيه بعدين من الإعدادات)
+            await CommunityStore.shared.setBoard(true)
+        }
     }
 
     private func finish() {
@@ -224,9 +235,9 @@ struct OnboardingView: View {
                     .padding(.horizontal, 14).padding(.vertical, 12)
                     .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14))
                     .overlay(RoundedRectangle(cornerRadius: 14).stroke(Palette.cyan.opacity(nameOK ? 0.5 : 0.18), lineWidth: 1))
-                Text(L("يطلع لأخوياك في القروب والصدارة"))
-                    .font(.system(size: 12, design: .rounded))
-                    .foregroundStyle(Palette.text3)
+                Label(L("اسمك بيظهر في الصدارة والقروبات"), systemImage: "trophy.fill")
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Palette.gold)
             }
             .padding(14)
             .glassCard()
