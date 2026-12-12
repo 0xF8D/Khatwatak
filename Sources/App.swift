@@ -27,7 +27,8 @@ struct DarbakApp: App {
             RootView()
                 .appEnvironment()
                 .task {
-                    health.start()
+                    // المستخدم الجديد: نطلب إذن الصحة في صفحة الموافقة (مب الحين)
+                    if Onboarding.accepted { health.start() }
                     friends.start()
                     RemoteConfig.shared.refresh(force: true)
                     Reminder.requestAuthorization()

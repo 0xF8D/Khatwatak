@@ -105,6 +105,8 @@ struct OnboardingView: View {
                         friends.name = nm
                         friends.consented = true
                         Task { await friends.sync(force: true) }
+                        // نطلب إذن «صحتي» هنا (جزء من البداية) عشان يسحب كل أيامه
+                        HealthStore.shared.start()
                         withAnimation { page += 1 }
                     } label: {
                         Text(L("التالي"))
@@ -134,6 +136,7 @@ struct OnboardingView: View {
         finished = true
         Haptics.success()
         Onboarding.accept()
+        HealthStore.shared.start()   // ضمان: إذن الصحة يبدأ بعد البداية مهما كان المسار
         done()
     }
 
