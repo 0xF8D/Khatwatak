@@ -21,17 +21,27 @@ enum Onboarding {
 struct OnboardingView: View {
     let done: () -> Void
     /// لو الشاشة انبنت من جديد بعد الموافقة (مثلاً رجع ثيمك من النسخة المحفوظة)، نكمل من صفحة أبل بدل ما نبدأ من الأول
-    @State private var page = Onboarding.accepted ? 4 : 0
+    @State private var page = Onboarding.accepted ? 5 : 0
     @State private var agreed = Onboarding.accepted
     @State private var finished = false
+    @State private var committed = Onboarding.accepted
+    @State private var healthAsked = false
     @ObservedObject private var apple = AppleAccount.shared
     @ObservedObject private var friends = FriendStore.shared
+    @ObservedObject private var health = HealthStore.shared
     @State private var pname = ""
+
+    // ترتيب الصفحات: ٠..٢ تعريف · الموافقة · الصحة · أبل
+    private var consentTag: Int { pages.count }       // ٣
+    private var healthTag: Int { pages.count + 1 }    // ٤
+    private var appleTag: Int { pages.count + 2 }     // ٥
 
     /// الاسم لازم ٣ حروف أو أكثر عشان يكمل
     private var nameOK: Bool {
         pname.trimmingCharacters(in: .whitespacesAndNewlines).count >= 3
     }
+
+    private var healthOK: Bool { health.access == .ok && healthAsked }
 
     private struct Page {
         let icon: String
@@ -62,17 +72,24 @@ struct OnboardingView: View {
                     ForEach(Array(pages.enumerated()), id: \.offset) { i, p in
                         pageView(p).tag(i)
                     }
-                    consentPage.tag(pages.count)
-                    applePage.tag(pages.count + 1)
+                    consentPage.tag(consentTag)
+                    healthPage.tag(healthTag)
+                    applePage.tag(appleTag)
                 }
                 .tabViewStyle(.page(indexDisplayMode: .always))
                 .onChange(of: page) { p in
-                    // ما يتعدى صفحة الموافقة إلا لما يوافق
-                    if p > pages.count && !agreed { withAnimation { page = pages.count } }
+                    // ما يتعدى صفحة الموافقة إلا بالاسم والموافقة — حتى لو لف بإصبعه
+                    if p > consentTag {
+                        if agreed && nameOK {
+                            commitConsent()
+                        } else {
+                            withAnimation { page = consentTag }
+                        }
+                    }
                 }
                 .onChange(of: apple.linked) { linked in
                     // سجل دخول بأبل: نقفل الترحيب ونبدأ على طول
-                    guard linked, page == pages.count + 1 else { return }
+                    guard linked, page == appleTag else { return }
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { finish() }
                 }
                 .onAppear {
@@ -96,17 +113,11 @@ struct OnboardingView: View {
                     .buttonStyle(NeonButtonStyle(colors: [Palette.cyan, Palette.blue]))
                     .padding(.horizontal, 24)
                     .padding(.bottom, 24)
-                } else if page == pages.count {
+                } else if page == consentTag {
+                    // الاسم إجباري: الزر مقفل لين يكتب اسمه ويوافق (واللف بالإصبع مقفول فوق)
                     Button {
                         Haptics.tap()
-                        Onboarding.accept()
-                        // الاسم + تفعيل المشاركة: من الحين يظهر في الصدارة
-                        let nm = String(pname.trimmingCharacters(in: .whitespacesAndNewlines).prefix(24))
-                        friends.name = nm
-                        friends.consented = true
-                        Task { await friends.sync(force: true) }
-                        // نطلب إذن «صحتي» هنا (جزء من البداية) عشان يسحب كل أيامه
-                        HealthStore.shared.start()
+                        commitConsent()
                         withAnimation { page += 1 }
                     } label: {
                         Text(L("التالي"))
@@ -114,6 +125,15 @@ struct OnboardingView: View {
                     .buttonStyle(NeonButtonStyle(colors: [Palette.cyan, Palette.blue]))
                     .disabled(!(agreed && nameOK))
                     .opacity(agreed && nameOK ? 1 : 0.5)
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 24)
+                } else if page == healthTag {
+                    Button {
+                        withAnimation { page += 1 }
+                    } label: {
+                        Text(healthOK ? L("التالي") : L("تخطي"))
+                    }
+                    .buttonStyle(NeonButtonStyle(colors: healthOK ? [Palette.cyan, Palette.blue] : [Palette.text3, Palette.text3]))
                     .padding(.horizontal, 24)
                     .padding(.bottom, 24)
                 } else {
@@ -131,12 +151,24 @@ struct OnboardingView: View {
         }
     }
 
+    /// تثبيت الموافقة: الاسم + تفعيل المشاركة (يظهر في الصدارة والقروب). مرة وحدة،
+    /// سواء ضغط «التالي» أو لف بإصبعه بعد ما كتب اسمه ووافق.
+    private func commitConsent() {
+        guard agreed && nameOK, !committed else { return }
+        committed = true
+        Onboarding.accept()
+        let nm = String(pname.trimmingCharacters(in: .whitespacesAndNewlines).prefix(24))
+        friends.name = nm
+        friends.consented = true
+        Task { await friends.sync(force: true) }
+    }
+
     private func finish() {
         guard !finished else { return }
         finished = true
         Haptics.success()
         Onboarding.accept()
-        HealthStore.shared.start()   // ضمان: إذن الصحة يبدأ بعد البداية مهما كان المسار
+        HealthStore.shared.start()   // ضمان: لو تخطى زر الصحة، الإذن يطلب هنا
         done()
     }
 
@@ -269,6 +301,51 @@ struct OnboardingView: View {
             Text(L("اختياري، تقدر تسويه بعدين من الإعدادات"))
                 .font(.system(size: 12, design: .rounded))
                 .foregroundStyle(Palette.text3)
+            Spacer()
+            Spacer()
+        }
+        .padding(.horizontal, 24)
+    }
+
+    private var healthPage: some View {
+        VStack(spacing: 18) {
+            Spacer()
+            ZStack {
+                Circle()
+                    .fill(RadialGradient(colors: [Palette.pink.opacity(0.4), .clear], center: .center, startRadius: 4, endRadius: 110))
+                    .frame(width: 220, height: 220)
+                Image(systemName: "heart.fill")
+                    .font(.system(size: 60, weight: .bold))
+                    .foregroundStyle(LinearGradient(colors: [Palette.pink, Palette.orange], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .shadow(color: Palette.pink.opacity(0.6), radius: 18)
+            }
+            Text(L("اربط خطواتك"))
+                .font(.system(size: 26, weight: .heavy, design: .rounded))
+                .foregroundStyle(.white)
+            Text(L("خطوتك يقرأ خطواتك من «صحتي» — الجوال والساعة. اضغط «اربط صحتي» واختر «السماح» عشان يطلع لك كل سجلك ويحسب مستواك وتحدياتك."))
+                .font(.system(size: 15, weight: .medium, design: .rounded))
+                .foregroundStyle(Palette.text2)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 22)
+
+            if healthOK {
+                Label(L("انربطت صحتك ✓"), systemImage: "checkmark.seal.fill")
+                    .font(.system(size: 16, weight: .bold, design: .rounded))
+                    .foregroundStyle(Palette.green)
+                    .padding(.top, 6)
+            } else {
+                Button {
+                    Haptics.tap()
+                    healthAsked = true
+                    HealthStore.shared.start()
+                } label: {
+                    Label(L("اربط صحتي"), systemImage: "heart.fill")
+                }
+                .buttonStyle(NeonButtonStyle(colors: [Palette.pink, Palette.orange]))
+                .padding(.horizontal, 24)
+                .padding(.top, 6)
+            }
             Spacer()
             Spacer()
         }
