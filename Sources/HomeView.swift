@@ -45,6 +45,8 @@ struct HomeView: View {
 
                     weekCard(goal: goal)
 
+                    WalkSessionCard()
+
                     challengesTeaser
 
                     Button {

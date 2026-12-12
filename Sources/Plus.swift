@@ -21,11 +21,27 @@ final class PlusStore: ObservableObject {
     @Published private(set) var purchased: Bool
     /// الأدمن عطاه بلس
     @Published private(set) var granted: Bool
+    /// تاريخ انتهاء التجربة المجانية (٣ أيام) — nil يعني ما جرّب
+    @Published private(set) var trialUntil: Date?
     @Published private(set) var products: [String: Product] = [:]
     @Published private(set) var busy = false
     @Published var message: String?
 
-    var active: Bool { (purchased || granted) && !previewFree }
+    /// التجربة المجانية شغّالة الحين؟
+    var trialActive: Bool {
+        guard let trialUntil else { return false }
+        return trialUntil > Date()
+    }
+    /// كم يوم باقي في التجربة (١ لين ٣)
+    var trialDaysLeft: Int {
+        guard let trialUntil, trialActive else { return 0 }
+        let secs = trialUntil.timeIntervalSinceNow
+        return max(1, Int((secs / 86400).rounded(.up)))
+    }
+    /// يقدر يبدأ تجربة؟ (ما اشترى، ما عطوه، وما جرّب من قبل)
+    var canStartTrial: Bool { !purchased && !granted && trialUntil == nil }
+
+    var active: Bool { (purchased || granted || trialActive) && !previewFree }
 
     /// للأدمن: يشوف التطبيق كأنه غير مشترك (للتجربة)
     @Published var previewFree: Bool = UserDefaults.standard.bool(forKey: "plusPreviewFree") {
@@ -41,6 +57,8 @@ final class PlusStore: ObservableObject {
     init() {
         purchased = d.bool(forKey: "plusPurchased")
         granted = d.bool(forKey: "plusGranted")
+        let t = d.double(forKey: "plusTrialUntil")
+        trialUntil = t > 0 ? Date(timeIntervalSince1970: t) : nil
         updates = Task.detached { [weak self] in
             for await result in Transaction.updates {
                 if case .verified(let t) = result {
@@ -155,6 +173,39 @@ final class PlusStore: ObservableObject {
         }
     }
 
+    /// يبدأ التجربة المجانية ٣ أيام (مرة وحدة بس، السيرفر يتذكر)
+    func startTrial() async {
+        await MainActor.run { self.busy = true; self.message = nil }
+        guard Cloud.isConfigured else {
+            await MainActor.run { self.busy = false; self.message = L("جرّب بعد شوي") }
+            return
+        }
+        let f = FriendStore.shared
+        do {
+            let data = try await Cloud.call("darbak_start_trial", f.auth())
+            // الدالة ترجّع epoch وقت البداية (رقم مفرد)
+            let start = (try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)) as? Double
+            let startDate = (start ?? 0) > 0 ? Date(timeIntervalSince1970: start!) : Date()
+            await MainActor.run {
+                self.setTrial(start: startDate)
+                self.busy = false
+                if self.trialActive { Haptics.success() }
+            }
+        } catch {
+            await MainActor.run { self.busy = false; self.message = L("ما قدرنا نبدأ التجربة، جرّب مرة ثانية") }
+        }
+    }
+
+    /// وقت بداية التجربة من السيرفر → ننهيها بعد ٣ أيام
+    func setTrial(start: Date) {
+        let until = start.addingTimeInterval(3 * 86400)
+        guard trialUntil != until else { return }
+        let was = active
+        trialUntil = until
+        d.set(until.timeIntervalSince1970, forKey: "plusTrialUntil")
+        if was != active { changed() }
+    }
+
     /// من السيرفر (الأدمن عطاك بلس)
     func setGranted(_ v: Bool) {
         guard v != granted else { return }
@@ -254,10 +305,33 @@ struct PlusView: View {
                     .padding(.top, 22)
 
                     if plus.active {
-                        Text(plus.purchased ? L("شكراً لدعمك 💛 بلس لك مدى الحياة") : L("بلس مفعّل لك من الإدارة"))
-                            .font(.system(size: 13, weight: .semibold, design: .rounded))
-                            .foregroundStyle(Palette.text2)
+                        if plus.trialActive && !plus.purchased && !plus.granted {
+                            VStack(spacing: 10) {
+                                Text(L("تجربتك المجانية شغّالة — باقي %1$@ يوم", "\(plus.trialDaysLeft)"))
+                                    .font(.system(size: 14, weight: .heavy, design: .rounded))
+                                    .foregroundStyle(Palette.gold)
+                                Text(L("ابقَ مع بلس للأبد — اشترك مرة وحدة"))
+                                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                    .foregroundStyle(Palette.text2)
+                                Button {
+                                    Task { await plus.buy() }
+                                } label: {
+                                    if plus.busy {
+                                        ProgressView().tint(Color(hex: 0x3A2600))
+                                    } else {
+                                        Label(L("اشترك في بلس · %1$@", plus.priceText), systemImage: "crown.fill")
+                                    }
+                                }
+                                .buttonStyle(NeonButtonStyle(colors: [Palette.goldLight, Palette.goldDeep]))
+                                .disabled(plus.busy)
+                            }
                             .padding(.top, 22)
+                        } else {
+                            Text(plus.purchased ? L("شكراً لدعمك 💛 بلس لك مدى الحياة") : L("بلس مفعّل لك من الإدارة"))
+                                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                                .foregroundStyle(Palette.text2)
+                                .padding(.top, 22)
+                        }
                     } else {
                         if let offer = config.plusOfferText, config.plusOffer {
                             Text(offer)
@@ -310,6 +384,22 @@ struct PlusView: View {
                         .buttonStyle(NeonButtonStyle(colors: [Palette.goldLight, Palette.goldDeep]))
                         .disabled(plus.busy)
                         .padding(.top, 14)
+
+                        if plus.canStartTrial {
+                            Button {
+                                Task { await plus.startTrial() }
+                            } label: {
+                                Label(L("جرّب ٣ أيام مجانًا"), systemImage: "gift.fill")
+                            }
+                            .buttonStyle(NeonButtonStyle(colors: [Palette.green, Palette.cyan]))
+                            .disabled(plus.busy)
+                            .padding(.top, 12)
+
+                            Text(L("بدون أي دفع — تنفتح لك كل مميزات بلس ٣ أيام"))
+                                .font(.system(size: 11, weight: .medium, design: .rounded))
+                                .foregroundStyle(Palette.text3)
+                                .padding(.top, 6)
+                        }
 
                         Button(L("استعادة المشتريات")) {
                             Task { await plus.restore() }

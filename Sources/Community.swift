@@ -143,6 +143,9 @@ final class CommunityStore: ObservableObject {
               let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return }
         await MainActor.run {
             PlusStore.shared.setGranted(obj["plusGranted"] as? Bool ?? false)
+            if let tAt = obj["trialAt"] as? Double, tAt > 0 {
+                PlusStore.shared.setTrial(start: Date(timeIntervalSince1970: tAt))
+            }
             self.board = obj["board"] as? Bool ?? false
             let pNo = obj["pioneer"] as? Int
             if pNo != self.pioneer {
