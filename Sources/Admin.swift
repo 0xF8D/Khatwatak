@@ -153,6 +153,7 @@ struct AdminView: View {
                                     MaintenanceAdminCard(more: m, act: act)
                                 }
                                 updateCard(s)
+                            case 10: ProductsAdminCard()
                             case 2: usersList(s)
                             case 3:
                                 if let m = more { TopGroupsAdminCard(groups: m.topGroups) }
@@ -310,7 +311,7 @@ struct AdminView: View {
 
     private let tabs: [(Int, String, String)] = [
         (0, "نظرة عامة", "chart.bar.fill"), (5, "أرباحي", "dollarsign.circle.fill"), (7, "الإشعارات", "bell.fill"),
-        (8, "التحديات", "trophy.fill"), (9, "الصيانة", "wrench.and.screwdriver.fill"), (2, "الناس", "person.2.fill"), (3, "القروبات", "person.3.fill"), (4, "البلاغات", "flag.fill"), (6, "السجل", "clock.fill")
+        (8, "التحديات", "trophy.fill"), (10, "المنتجات", "barcode"), (9, "الصيانة", "wrench.and.screwdriver.fill"), (2, "الناس", "person.2.fill"), (3, "القروبات", "person.3.fill"), (4, "البلاغات", "flag.fill"), (6, "السجل", "clock.fill")
     ]
 
     private var tabBar: some View {

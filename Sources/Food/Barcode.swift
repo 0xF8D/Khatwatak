@@ -18,6 +18,55 @@ struct ScannedFood {
 enum FoodLookup {
     enum Failure: Error { case notFound, offline }
 
+    /// نتيجة البحث: من وين جاء المنتج (عشان نعرف هل نرسله لقاعدتنا بعدها)
+    struct Result {
+        var food: ScannedFood
+        var fromOurDB: Bool   // لو true يعني موجود عندنا وموافق عليه — ما نرسله مرة ثانية
+    }
+
+    /// يبحث في قاعدتنا أول (منتجات الخليج الموافق عليها)، وبعدها Open Food Facts
+    static func lookup(_ code: String) async throws -> Result {
+        if let f = await fromOurDB(code) {
+            return Result(food: f, fromOurDB: true)
+        }
+        let f = try await product(code)   // يرمي notFound/offline
+        return Result(food: f, fromOurDB: false)
+    }
+
+    /// من قاعدتنا المشتركة (متاح للكل، بدون حساب)
+    static func fromOurDB(_ code: String) async -> ScannedFood? {
+        let digits = code.filter(\.isNumber)
+        guard !digits.isEmpty, Cloud.isConfigured else { return nil }
+        guard let data = try? await Cloud.call("darbak_product_get", ["p_barcode": digits]),
+              let obj = (try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)) as? [String: Any],
+              let name = obj["name"] as? String else { return nil }
+        func num(_ k: String) -> Double? {
+            if let d = obj[k] as? Double { return d }
+            if let i = obj[k] as? Int { return Double(i) }
+            return nil
+        }
+        guard let kcal = num("kcal") else { return nil }
+        let unit: FoodUnit = (obj["unit"] as? String) == "ml" ? .ml : .g
+        return ScannedFood(name: name, unit: unit, kcal: kcal,
+                           protein: num("protein"), carbs: num("carbs"), fat: num("fat"))
+    }
+
+    /// يرسل منتج لقاعدتنا «بانتظار موافقة الأدمن» (يتطلب حساب)
+    static func submit(_ f: ScannedFood, code: String) {
+        let digits = code.filter(\.isNumber)
+        guard !digits.isEmpty, Cloud.isConfigured, f.kcal > 0 else { return }
+        let fr = FriendStore.shared
+        var p = fr.auth()
+        p["p_barcode"] = digits
+        p["p_name"] = f.name
+        p["p_unit"] = f.unit == .ml ? "ml" : "g"
+        p["p_kcal"] = f.kcal
+        if let v = f.protein { p["p_protein"] = v }
+        if let v = f.carbs { p["p_carbs"] = v }
+        if let v = f.fat { p["p_fat"] = v }
+        Task { _ = try? await Cloud.call("darbak_product_submit", p) }
+    }
+
     static func product(_ code: String) async throws -> ScannedFood {
         let digits = code.filter(\.isNumber)
         guard !digits.isEmpty,

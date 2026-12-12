@@ -21,6 +21,10 @@ struct IngredientEditor: View {
     @State private var scanning = false
     @State private var looking = false
     @State private var scanMessage: String?
+    /// باركود آخر منتج صوّرناه (عشان نرسله لقاعدتنا لو المستخدم كتب أرقامه)
+    @State private var scannedCode: String?
+    /// المنتج طلع من قاعدتنا الموافق عليها؟ (لو كذا ما نرسله مرة ثانية)
+    @State private var fromOurDB = false
 
     init(ingredient: Ingredient, onSaved: ((Ingredient) -> Void)? = nil) {
         original = ingredient
@@ -47,18 +51,21 @@ struct IngredientEditor: View {
     private func lookup(_ code: String) {
         looking = true
         scanMessage = nil
+        scannedCode = code
+        fromOurDB = false
         Task {
             do {
-                let f = try await FoodLookup.product(code)
+                let r = try await FoodLookup.lookup(code)
                 await MainActor.run {
-                    apply(f)
+                    apply(r.food)
+                    fromOurDB = r.fromOurDB
                     looking = false
                     scanMessage = L("لقيناه ✓ راجع الأرقام واحفظ")
                 }
             } catch FoodLookup.Failure.offline {
                 await MainActor.run { looking = false; scanMessage = L("ما فيه نت، جرب مرة ثانية") }
             } catch {
-                await MainActor.run { looking = false; scanMessage = L("ما لقينا المنتج، اكتب أرقامه من الملصق مرة وحدة وتنحفظ عندك") }
+                await MainActor.run { looking = false; scanMessage = L("ما لقينا المنتج، اكتب أرقامه من الملصق وتنحفظ عندك وتساعد غيرك بعد المراجعة") }
             }
         }
     }
@@ -188,6 +195,16 @@ struct IngredientEditor: View {
         ing.refCarbs = Num.parse(carbsText)
         ing.refFat = Num.parse(fatText)
         food.upsert(ing)
+        // منتج صوّرناه بالباركود وما كان موجود عندنا → نرسله لقاعدتنا (ينتظر موافقة الأدمن)
+        if let code = scannedCode, !fromOurDB, unit != .piece, a > 0 {
+            let per = 100.0 / a   // نحوّل الأرقام لكل ١٠٠
+            let scanned = ScannedFood(
+                name: ing.name, unit: unit, kcal: (k * per).rounded(),
+                protein: ing.refProtein.map { ($0 * per * 10).rounded() / 10 },
+                carbs: ing.refCarbs.map { ($0 * per * 10).rounded() / 10 },
+                fat: ing.refFat.map { ($0 * per * 10).rounded() / 10 })
+            FoodLookup.submit(scanned, code: code)
+        }
         onSaved?(ing)
         dismiss()
     }
