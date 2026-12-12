@@ -68,44 +68,15 @@ struct OnboardingView: View {
         ZStack {
             AppBackground()
             VStack(spacing: 0) {
-                TabView(selection: $page) {
-                    ForEach(Array(pages.enumerated()), id: \.offset) { i, p in
-                        pageView(p).tag(i)
-                    }
-                    consentPage.tag(consentTag)
-                    healthPage.tag(healthTag)
-                    applePage.tag(appleTag)
-                }
-                .tabViewStyle(.page(indexDisplayMode: .always))
-                .onChange(of: page) { p in
-                    hideKeyboard()   // ينتقل لصفحة ثانية: نقفل الكيبورد تلقائيًا
-                    // ما يتعدى صفحة الموافقة إلا بالاسم والموافقة — حتى لو لف بإصبعه
-                    if p > consentTag && !(agreed && nameOK) {
-                        withAnimation { page = consentTag }
-                        return
-                    }
-                    if p > consentTag { commitConsent() }
-                    // صفحة الصحة إجبارية: ما يتعداها إلا بعد ما يضغط «اربط صحتي»
-                    if p > healthTag && !healthAsked {
-                        withAnimation { page = healthTag }
-                    }
-                }
-                .onChange(of: apple.linked) { linked in
-                    // سجل دخول بأبل: نقفل الترحيب ونبدأ على طول
-                    guard linked, page == appleTag else { return }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { finish() }
-                }
-                .onAppear {
-                    // لو عنده اسم حقيقي من قبل (مو Walker التلقائي) نعبّيه له
-                    if pname.isEmpty {
-                        let cur = friends.trimmedName
-                        if !cur.isEmpty && !cur.hasPrefix("Walker") { pname = cur }
-                    }
-                    // انبنت من جديد وأنت مسجل بأبل: لا تعيد الترحيب
-                    if Onboarding.accepted && apple.linked {
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { finish() }
-                    }
-                }
+                // بدون سحب بالإصبع: التنقل بالأزرار فقط، عشان ما يقدر يقدّم ولا يرجّع
+                // (ولا يسوي سبام) — من «خصوصيتك تهمنا» وكل الصفحات بعدها.
+                currentPageView
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .id(page)
+                    .transition(.opacity)
+                    .animation(.easeInOut(duration: 0.25), value: page)
+
+                pageDots
 
                 if page < pages.count {
                     Button {
@@ -155,7 +126,49 @@ struct OnboardingView: View {
                 }
             }
             .screenWidth()
+            .onChange(of: page) { _ in hideKeyboard() }   // ينتقل لصفحة ثانية: نقفل الكيبورد
+            .onChange(of: apple.linked) { linked in
+                // سجل دخول بأبل: نقفل الترحيب ونبدأ على طول
+                guard linked, page == appleTag else { return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { finish() }
+            }
+            .onAppear {
+                // لو عنده اسم حقيقي من قبل (مو Walker التلقائي) نعبّيه له
+                if pname.isEmpty {
+                    let cur = friends.trimmedName
+                    if !cur.isEmpty && !cur.hasPrefix("Walker") { pname = cur }
+                }
+                // انبنت من جديد وأنت مسجل بأبل: لا تعيد الترحيب
+                if Onboarding.accepted && apple.linked {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { finish() }
+                }
+            }
         }
+    }
+
+    /// الصفحة الحالية (بدون TabView — عشان ما فيه سحب)
+    @ViewBuilder private var currentPageView: some View {
+        if page < pages.count {
+            pageView(pages[page])
+        } else if page == consentTag {
+            consentPage
+        } else if page == healthTag {
+            healthPage
+        } else {
+            applePage
+        }
+    }
+
+    /// نقاط التقدم (بدل مؤشر TabView)
+    private var pageDots: some View {
+        HStack(spacing: 8) {
+            ForEach(0..<(pages.count + 3), id: \.self) { i in
+                Circle()
+                    .fill(i == page ? Palette.cyan : Color.white.opacity(0.22))
+                    .frame(width: 7, height: 7)
+            }
+        }
+        .padding(.vertical, 10)
     }
 
     /// تثبيت الموافقة: الاسم + تفعيل المشاركة (يظهر في الصدارة والقروب). مرة وحدة،
