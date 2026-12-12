@@ -40,9 +40,6 @@ struct SettingsView: View {
     @State private var showPlus = false
     @ObservedObject private var plus = PlusStore.shared
     @State private var confirmDelete = false
-    @State private var showImporter = false
-    @State private var importing = false
-    @State private var importMessage: String?
     @Environment(\.dismiss) var dismiss
 
     var body: some View {
@@ -287,60 +284,22 @@ struct SettingsView: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassCard(tint: s.color)
-        // أي ملف (بعض الجوالات تربط ‎.xml بتطبيق ثاني فيرفضه المختار). نتأكد من المحتوى بنفسنا
-        .fileImporter(isPresented: $showImporter, allowedContentTypes: [.xml, .item]) { result in
-            handleImport(result)
-        }
     }
 
-    /// استيراد سجل الصحة (للي الصحة مقفلة عنده)
+    /// شرح ربط الصحة يدويًا (للي الصحة مقفلة عنده)
     private var importSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             Divider().overlay(Color.white.opacity(0.1))
-            Text(L("استورد سجلك القديم من الصحة"))
+            Text(L("اربط سجلك الكامل من الصحة"))
                 .font(.system(size: 14, weight: .bold, design: .rounded))
                 .foregroundStyle(.white)
-            Text(L("١. افتح تطبيق الصحة ← صورتك فوق ← «تصدير كل البيانات الصحية».\n٢. احفظ الملف في «الملفات».\n٣. افتح الملف المضغوط في «الملفات» عشان ينفك.\n٤. ارجع هنا واضغط الزر، واختار ملف export.xml"))
+            Text(L("عشان يطلع كل سجلك ومستواك ودروعك القديمة:\n١. افتح تطبيق «صحتي».\n٢. اضغط على صورتك فوق.\n٣. اضغط على «التطبيقات».\n٤. اضغط على «خطوتك».\n٥. شغّل «الكل» (اسمح بكل البيانات)."))
                 .font(.system(size: 12, design: .rounded))
                 .foregroundStyle(Palette.text2)
                 .fixedSize(horizontal: false, vertical: true)
-            Button {
-                importMessage = nil
-                showImporter = true
-            } label: {
-                Label(importing ? L("يقرأ الملف… (ممكن ياخذ دقيقة)") : L("اختار ملف export.xml"),
-                      systemImage: importing ? "hourglass" : "square.and.arrow.down")
-            }
-            .buttonStyle(SoftButtonStyle(color: Palette.green))
-            .disabled(importing)
-            if let importMessage {
-                Text(importMessage)
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
-                    .foregroundStyle(Palette.green)
-            }
-            Text(L("بعدها كل يوم جديد ينحفظ في جوالك، فما تضيع أيامك."))
+            Text(L("بعدها ارجع للتطبيق وبتطلع كل أيامك."))
                 .font(.system(size: 11, design: .rounded))
                 .foregroundStyle(Palette.text3)
-        }
-    }
-
-    private func handleImport(_ result: Result<URL, Error>) {
-        guard case .success(let url) = result else { return }
-        importing = true
-        Task {
-            let days: [Date: Int]? = await Task.detached(priority: .userInitiated) {
-                let ok = url.startAccessingSecurityScopedResource()
-                defer { if ok { url.stopAccessingSecurityScopedResource() } }
-                return HealthExportParser().parse(url: url)
-            }.value
-            importing = false
-            guard let days, !days.isEmpty else {
-                importMessage = L("ما لقيت خطوات في الملف. تأكد إنك اخترت export.xml")
-                return
-            }
-            let added = health.importHistory(days)
-            Haptics.success()
-            importMessage = L("قريت %1$@ يوم، وانضاف %2$@ يوم لسجلك ✓", "\(Fmt.num(days.count))", "\(Fmt.num(added))")
         }
     }
 

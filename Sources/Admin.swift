@@ -520,7 +520,7 @@ struct AdminView: View {
             // فلتر: الكل / المشتركين بس
             Picker("", selection: $subsOnly) {
                 Text("الكل").tag(false)
-                Text("المشتركين 👑 (\(Fmt.num(subsCount)))").tag(true)
+                Text("المشتركين ⭐️ (\(Fmt.num(subsCount)))").tag(true)
             }
             .pickerStyle(.segmented)
             Text("\(Fmt.num(list.count)) شخص · الأحدث نشاطا فوق")
@@ -537,21 +537,16 @@ struct AdminView: View {
                                 .foregroundStyle(.white)
                                 .lineLimit(1)
                             if u.admin {
-                                Text("أدمن")
-                                    .font(.system(size: 10, weight: .bold, design: .rounded))
-                                    .foregroundStyle(Palette.gold)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(Palette.gold.opacity(0.15), in: Capsule())
+                                // أدمن = نجمة بيضا
+                                Image(systemName: "star.fill")
+                                    .font(.system(size: 12, weight: .bold))
+                                    .foregroundStyle(.white)
                             }
                             if u.plus == true {
-                                // 👑 مشترك · ✓ متحقق من أبل · 🎁 بلس مجاني
-                                Text(u.plusG == true ? "بلس 🎁" : (u.plusV == true ? "بلس ✓" : "بلس 👑"))
-                                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                                // مشترك بلس = نجمة ذهبية
+                                Image(systemName: "star.fill")
+                                    .font(.system(size: 12, weight: .bold))
                                     .foregroundStyle(Palette.gold)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(Palette.gold.opacity(0.18), in: Capsule())
                             }
                         }
                         Text("مستوى \(Fmt.num(u.level)) · نسخة \(u.version) · \(Fmt.num(u.groups)) مجموعات")
