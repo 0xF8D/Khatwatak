@@ -350,7 +350,7 @@ struct OnboardingView: View {
             Text(L("اربط خطواتك"))
                 .font(.system(size: 26, weight: .heavy, design: .rounded))
                 .foregroundStyle(.white)
-            Text(L("خطوتك يقرأ خطواتك من «صحتي» — الجوال والساعة. اضغط «اربط صحتي» واختر «السماح» عشان يطلع لك كل سجلك ويحسب مستواك وتحدياتك."))
+            Text(L("خطوتك يقرأ خطواتك من «صحتي» — الجوال والساعة.\n\n١. اضغط «اربط صحتي».\n٢. فعّل كل الموضوعات الـ٤ واضغط «متابعة».\n٣. لما يسألك كم بياناتك تشارك، اختر «كل البيانات المسجلة» عشان يطلع لك سجلك كامل (مب آخر ٣٠ يوم)."))
                 .font(.system(size: 15, weight: .medium, design: .rounded))
                 .foregroundStyle(Palette.text2)
                 .multilineTextAlignment(.center)
