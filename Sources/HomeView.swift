@@ -56,7 +56,9 @@ struct HomeView: View {
                     }
                     .buttonStyle(NeonButtonStyle(colors: [Palette.violet, Palette.pink]))
 
-                    if let msg = health.errorMessage, !health.hasAnyData {
+                    if health.isLoading && !health.hasAnyData {
+                        hint(L("جاري قراءة خطواتك من «صحتي»… ثانية وتطلع لك 👟"))
+                    } else if let msg = health.errorMessage, !health.hasAnyData {
                         hint(msg)
                     } else if !health.isLoading && !health.hasAnyData {
                         hint(L("ما جتني خطوات. افتح تطبيق الصحة ← صورتك فوق ← التطبيقات ← خطوتك ← شغل «الكل»."))
