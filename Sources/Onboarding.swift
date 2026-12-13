@@ -26,6 +26,7 @@ struct OnboardingView: View {
     @State private var finished = false
     @State private var committed = Onboarding.accepted
     @State private var healthAsked = false
+    @State private var healthAsking = false
     @ObservedObject private var apple = AppleAccount.shared
     @ObservedObject private var friends = FriendStore.shared
     @ObservedObject private var health = HealthStore.shared
@@ -360,15 +361,41 @@ struct OnboardingView: View {
                     .padding(.top, 6)
             } else {
                 Button {
+                    guard !healthAsking else { return }
                     Haptics.tap()
-                    healthAsked = true
-                    HealthStore.shared.start()
+                    healthAsking = true
+                    // ننتظر لين المستخدم يخلص من شاشة «صحتي» (السماح/الرفض)
+                    // وبعدها بس نفتح له زر «التالي» — ما يقدّم قبل ما يتعامل معها
+                    HealthStore.shared.requestAuthForOnboarding { _ in
+                        healthAsking = false
+                        healthAsked = true
+                    }
                 } label: {
-                    Label(L("اربط صحتي"), systemImage: "heart.fill")
+                    HStack(spacing: 8) {
+                        if healthAsking { ProgressView().tint(.white) }
+                        else { Image(systemName: "heart.fill") }
+                        Text(healthAsking ? L("جاري الربط…") : L("اربط صحتي"))
+                    }
                 }
                 .buttonStyle(NeonButtonStyle(colors: [Palette.pink, Palette.orange]))
+                .disabled(healthAsking)
                 .padding(.horizontal, 24)
                 .padding(.top, 6)
+
+                // لو سبق وأجاب ومارجعت الشاشة: يفتح الإعدادات
+                if healthAsked && !healthOK {
+                    Button {
+                        if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
+                    } label: {
+                        Text(L("ما طلعت لك شاشة السماح؟ افتح الإعدادات ← صحتي ← خطوتك ← شغّل الكل"))
+                            .font(.system(size: 12, weight: .semibold, design: .rounded))
+                            .foregroundStyle(Palette.cyan)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.horizontal, 24)
+                    .padding(.top, 10)
+                }
             }
             Spacer()
             Spacer()

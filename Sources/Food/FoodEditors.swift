@@ -21,6 +21,8 @@ struct IngredientEditor: View {
     @State private var scanning = false
     @State private var looking = false
     @State private var scanMessage: String?
+    /// رقم الباركود اللي يكتبه المستخدم يدويًا (لو ما انقرأ بالكاميرا)
+    @State private var manualBarcode = ""
     /// باركود آخر منتج صوّرناه (عشان نرسله لقاعدتنا لو المستخدم كتب أرقامه)
     @State private var scannedCode: String?
     /// المنتج طلع من قاعدتنا الموافق عليها؟ (لو كذا ما نرسله مرة ثانية)
@@ -65,7 +67,7 @@ struct IngredientEditor: View {
             } catch FoodLookup.Failure.offline {
                 await MainActor.run { looking = false; scanMessage = L("ما فيه نت، جرب مرة ثانية") }
             } catch {
-                await MainActor.run { looking = false; scanMessage = L("ما لقينا المنتج، اكتب أرقامه من الملصق وتنحفظ عندك وتساعد غيرك بعد المراجعة") }
+                await MainActor.run { looking = false; scanMessage = L("ما لقيناه. اكتب الاسم والسعرات من ملصق المنتج واحفظ — ينحفظ عندك، ويطلع لغيرك بعد المراجعة") }
             }
         }
     }
@@ -103,6 +105,25 @@ struct IngredientEditor: View {
                                 .font(.system(size: 12, weight: .semibold, design: .rounded))
                                 .foregroundStyle(scanMessage.hasSuffix("✓ راجع الأرقام واحفظ") || scanMessage.contains("✓") ? Palette.green : Palette.orange)
                                 .fixedSize(horizontal: false, vertical: true)
+                        }
+
+                        // باركود يدوي: لو الكاميرا ما قرأت الرقم، يكتبه هنا
+                        InputField(title: L("أو اكتب رقم الباركود يدويًا"), text: $manualBarcode,
+                                   placeholder: "6281006...", keyboard: .numberPad)
+                        if manualBarcode.filter(\.isNumber).count >= 6 {
+                            Button {
+                                hideKeyboard()
+                                lookup(manualBarcode)
+                            } label: {
+                                HStack(spacing: 8) {
+                                    if looking { ProgressView().tint(.white) }
+                                    else { Image(systemName: "magnifyingglass") }
+                                    Text(L("ابحث عن الرقم"))
+                                }
+                                .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(SoftButtonStyle(color: Palette.cyan))
+                            .disabled(looking)
                         }
 
                         InputField(title: L("اسم المكون"), text: $name, placeholder: L("مثلا: كريمة طبخ"))
@@ -195,8 +216,10 @@ struct IngredientEditor: View {
         ing.refCarbs = Num.parse(carbsText)
         ing.refFat = Num.parse(fatText)
         food.upsert(ing)
-        // منتج صوّرناه بالباركود وما كان موجود عندنا → نرسله لقاعدتنا (ينتظر موافقة الأدمن)
-        if let code = scannedCode, !fromOurDB, unit != .piece, a > 0 {
+        // الباركود: اللي صوّرناه، أو اللي كتبه المستخدم يدويًا
+        let code = scannedCode ?? (manualBarcode.filter(\.isNumber).count >= 6 ? manualBarcode : nil)
+        // منتج فيه باركود وما كان موجود عندنا → نرسله لقاعدتنا (ينتظر موافقة الأدمن)
+        if let code, !fromOurDB, unit != .piece, a > 0 {
             let per = 100.0 / a   // نحوّل الأرقام لكل ١٠٠
             let scanned = ScannedFood(
                 name: ing.name, unit: unit, kcal: (k * per).rounded(),

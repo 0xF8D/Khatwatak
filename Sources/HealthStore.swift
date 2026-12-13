@@ -183,6 +183,44 @@ final class HealthStore: ObservableObject {
         requestHealth()
     }
 
+    /// للتهيئة: يطلب الإذن ويرجّع `done` أول ما يخلص المستخدم من شاشة أبل
+    /// (أو فورًا لو سبق وأجاب — أبل ما تعيد عرض الشاشة). ما يخلّي المستخدم
+    /// يقدّم للصفحة اللي بعدها إلا بعد ما يتعامل مع شاشة السماح.
+    func requestAuthForOnboarding(_ done: @escaping (_ granted: Bool) -> Void) {
+        startPedometer()
+        loadPedometerHistory()
+        guard HKHealthStore.isHealthDataAvailable() else {
+            started = true
+            isLoading = false
+            access = .unavailable
+            recompute()
+            done(false)
+            return
+        }
+        started = true            // عشان start() ما يطلب الإذن مرة ثانية
+        activeDay = today
+        store.requestAuthorization(toShare: [], read: readTypes) { [weak self] ok, error in
+            DispatchQueue.main.async {
+                guard let self else { done(false); return }
+                if let error {
+                    self.errorMessage = error.localizedDescription
+                    self.authError = error.localizedDescription
+                    self.authFailed = true
+                    self.isLoading = false
+                } else {
+                    self.authFailed = false
+                    self.authError = nil
+                }
+                self.healthReady = true
+                self.startQuery()
+                self.startObserver()
+                self.refreshExtras()
+                self.updateAccess()
+                done(ok && error == nil)
+            }
+        }
+    }
+
     private func requestHealth() {
         store.requestAuthorization(toShare: [], read: readTypes) { [weak self] _, error in
             DispatchQueue.main.async {
