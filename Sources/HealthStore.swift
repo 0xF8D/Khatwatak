@@ -186,7 +186,8 @@ final class HealthStore: ObservableObject {
     /// للتهيئة: يطلب الإذن ويرجّع `done` أول ما يخلص المستخدم من شاشة أبل
     /// (أو فورًا لو سبق وأجاب — أبل ما تعيد عرض الشاشة). ما يخلّي المستخدم
     /// يقدّم للصفحة اللي بعدها إلا بعد ما يتعامل مع شاشة السماح.
-    func requestAuthForOnboarding(_ done: @escaping (_ granted: Bool) -> Void) {
+    /// `shown` = هل انعرضت شاشة «صحتي» فعليًا (false لو أبل رفضت تعرضها لأنه سبق وأجاب)
+    func requestAuthForOnboarding(_ done: @escaping (_ shown: Bool) -> Void) {
         guard HKHealthStore.isHealthDataAvailable() else {
             started = true
             isLoading = false
@@ -199,29 +200,33 @@ final class HealthStore: ObservableObject {
         }
         started = true            // عشان start() ما يطلب الإذن مرة ثانية
         activeDay = today
-        // نطلب إذن «صحتي» أول وبروحه — ما نشغّل عدّاد «الحركة واللياقة» قبله،
-        // عشان ما يطلع إذنين بنفس الوقت ويتعارضون (الشاشة تنقفل بسرعة)
-        store.requestAuthorization(toShare: [], read: readTypes) { [weak self] ok, error in
-            DispatchQueue.main.async {
-                guard let self else { done(false); return }
-                if let error {
-                    self.errorMessage = error.localizedDescription
-                    self.authError = error.localizedDescription
-                    self.authFailed = true
-                    self.isLoading = false
-                } else {
-                    self.authFailed = false
-                    self.authError = nil
+        // نشيك أول: أبل راح تعرض الشاشة ولا لأ (سبق وأجاب)
+        store.getRequestStatusForAuthorization(toShare: [], read: readTypes) { [weak self] status, _ in
+            let willShow = (status == .shouldRequest)
+            // نطلب إذن «صحتي» بروحه — ما نشغّل عدّاد «الحركة واللياقة» قبله،
+            // عشان ما يطلع إذنين بنفس الوقت ويتعارضون (الشاشة تنقفل بسرعة)
+            self?.store.requestAuthorization(toShare: [], read: self?.readTypes ?? []) { _, error in
+                DispatchQueue.main.async {
+                    guard let self else { done(willShow); return }
+                    if let error {
+                        self.errorMessage = error.localizedDescription
+                        self.authError = error.localizedDescription
+                        self.authFailed = true
+                        self.isLoading = false
+                    } else {
+                        self.authFailed = false
+                        self.authError = nil
+                    }
+                    self.healthReady = true
+                    self.startQuery()
+                    self.startObserver()
+                    self.refreshExtras()
+                    // الحين بس (بعد ما خلص من شاشة الصحة) نشغّل عدّاد الحركة المباشر
+                    self.startPedometer()
+                    self.loadPedometerHistory()
+                    self.updateAccess()
+                    done(willShow)
                 }
-                self.healthReady = true
-                self.startQuery()
-                self.startObserver()
-                self.refreshExtras()
-                // الحين بس (بعد ما خلص من شاشة الصحة) نشغّل عدّاد الحركة المباشر
-                self.startPedometer()
-                self.loadPedometerHistory()
-                self.updateAccess()
-                done(ok && error == nil)
             }
         }
     }

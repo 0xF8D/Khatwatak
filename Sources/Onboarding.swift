@@ -27,6 +27,8 @@ struct OnboardingView: View {
     @State private var committed = Onboarding.accepted
     @State private var healthAsked = false
     @State private var healthAsking = false
+    /// أبل ما عرضت شاشة السماح (سبق وأجاب) → نوجّهه للإعدادات
+    @State private var healthNoSheet = false
     @ObservedObject private var apple = AppleAccount.shared
     @ObservedObject private var friends = FriendStore.shared
     @ObservedObject private var health = HealthStore.shared
@@ -366,9 +368,10 @@ struct OnboardingView: View {
                     healthAsking = true
                     // ننتظر لين المستخدم يخلص من شاشة «صحتي» (السماح/الرفض)
                     // وبعدها بس نفتح له زر «التالي» — ما يقدّم قبل ما يتعامل معها
-                    HealthStore.shared.requestAuthForOnboarding { _ in
+                    HealthStore.shared.requestAuthForOnboarding { shown in
                         healthAsking = false
                         healthAsked = true
+                        healthNoSheet = !shown   // أبل ما عرضت الشاشة (سبق وأجاب)
                     }
                 } label: {
                     HStack(spacing: 8) {
@@ -382,16 +385,23 @@ struct OnboardingView: View {
                 .padding(.horizontal, 24)
                 .padding(.top, 6)
 
-                // لو سبق وأجاب ومارجعت الشاشة: يفتح الإعدادات
-                if healthAsked && !healthOK {
-                    Button {
-                        if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
-                    } label: {
-                        Text(L("ما طلعت لك شاشة السماح؟ افتح الإعدادات ← صحتي ← خطوتك ← شغّل الكل"))
+                // أبل ما عرضت الشاشة (سبق وأجاب على الإذن): نوضّح ونعطيه زر الإعدادات
+                if healthNoSheet && !healthOK {
+                    VStack(spacing: 8) {
+                        Text(L("إذن «صحتي» مسجّل من قبل على جهازك، وأبل ما تعيد عرضه. فعّله من الإعدادات:"))
                             .font(.system(size: 12, weight: .semibold, design: .rounded))
-                            .foregroundStyle(Palette.cyan)
+                            .foregroundStyle(Palette.text2)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
+                        Button {
+                            if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
+                        } label: {
+                            Text(L("افتح الإعدادات ← صحتي ← خطوتك ← شغّل الكل"))
+                                .font(.system(size: 13, weight: .bold, design: .rounded))
+                                .foregroundStyle(Palette.cyan)
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     .padding(.horizontal, 24)
                     .padding(.top, 10)
