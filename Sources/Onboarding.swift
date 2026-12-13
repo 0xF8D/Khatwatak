@@ -221,8 +221,7 @@ struct OnboardingView: View {
     }
 
     private var fitnessAllowPage: some View {
-        allowPage(icon: "figure.run", colors: [Palette.green, Palette.cyan],
-                  title: L("اضغط «السماح» للحركة")) {
+        allowPage(icon: "figure.run", colors: [Palette.green, Palette.cyan]) {
             guard !fitnessAsking, !fitnessAsked else { return }
             fitnessAsking = true
             HealthStore.shared.requestMotionForOnboarding {
@@ -332,8 +331,7 @@ struct OnboardingView: View {
     }
 
     private var notifAllowPage: some View {
-        allowPage(icon: "bell.badge.fill", colors: [Palette.violet, Palette.blue],
-                  title: L("اضغط «السماح» للإشعارات")) {
+        allowPage(icon: "bell.badge.fill", colors: [Palette.violet, Palette.blue]) {
             guard !notifAsking, !notifAsked else { return }
             notifAsking = true
             Reminder.requestAuthorization { _ in
@@ -344,22 +342,29 @@ struct OnboardingView: View {
         }
     }
 
-    /// صفحة «اضغط هنا»: تطلب الإذن أول ما تظهر، وتعرض سهم يوجّه لزر «السماح» في رسالة النظام.
-    private func allowPage(icon: String, colors: [Color], title: String, _ request: @escaping () -> Void) -> some View {
-        VStack(spacing: 0) {
-            Spacer().frame(height: 44)
-            permIcon(icon, colors)
-            Text(title)
-                .font(.system(size: 22, weight: .heavy, design: .rounded))
-                .foregroundStyle(.white)
-                .multilineTextAlignment(.center)
-                .padding(.top, 10)
-                .padding(.horizontal, 24)
-            Spacer()
-            AllowHint(color: colors[0])
-            Spacer().frame(height: 54)
+    /// صفحة «اضغط هنا»: اللوقو فقط + سهم يوجّه بالضبط لزر «السماح» في رسالة النظام.
+    /// زر «السماح» دائمًا على الحافة الخلفية (trailing): يسار الشاشة بالعربي، يمينها بالإنقليزي،
+    /// فنضع السهم على الجهة الخلفية باستخدام HStack الذي ينعكس تلقائيًا مع اتجاه اللغة.
+    private func allowPage(icon: String, colors: [Color], _ request: @escaping () -> Void) -> some View {
+        GeometryReader { geo in
+            ZStack {
+                // اللوقو فقط، بالثلث العلوي
+                permIcon(icon, colors)
+                    .position(x: geo.size.width / 2, y: geo.size.height * 0.29)
+
+                // السهم + «اضغط هنا» تحت زر «السماح» مباشرة
+                VStack(spacing: 0) {
+                    Spacer().frame(height: geo.size.height * 0.645)
+                    HStack(spacing: 0) {
+                        // فراغ من جهة البداية يدفع السهم للجهة الخلفية (حيث زر «السماح»)
+                        Spacer(minLength: 0).frame(width: geo.size.width * 0.55)
+                        AllowHint(color: colors[0])
+                        Spacer(minLength: 0)
+                    }
+                    Spacer()
+                }
+            }
         }
-        .padding(.horizontal, 24)
         .onAppear {
             let myTag = page
             // تأخير بسيط عشان الصفحة تبين قبل رسالة النظام
