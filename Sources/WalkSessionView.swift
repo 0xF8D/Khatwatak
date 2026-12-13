@@ -21,18 +21,19 @@ struct WalkSessionCard: View {
                         .font(.system(size: 20, weight: .bold))
                         .foregroundStyle(Palette.green)
                 }
-                VStack(alignment: .trailing, spacing: 3) {
+                // leading يلف تلقائيًا: يمين بالعربي، يسار بالإنجليزي
+                VStack(alignment: .leading, spacing: 3) {
                     Text(L("جلسة مشي"))
                         .font(.system(size: 16, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
                     Text(L("شغّل التايمر وشوف كم خطوة ومسافة وسعرات مشيتها"))
                         .font(.system(size: 12, weight: .medium, design: .rounded))
                         .foregroundStyle(Palette.text2)
-                        .multilineTextAlignment(.trailing)
+                        .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                Image(systemName: "chevron.left")
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.forward")
                     .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(Palette.text2)
             }
@@ -51,12 +52,14 @@ struct WalkSessionCard: View {
 struct WalkSessionLiveView: View {
     @ObservedObject private var session = WalkSession.shared
     @Environment(\.dismiss) private var dismiss
-    @State private var showSummary = false
+
+    /// وقفها بعد ما مشى → نعرض الحصيلة بنفس الشاشة
+    private var finished: Bool { !session.isRunning && session.summary != nil }
 
     var body: some View {
         ZStack {
             AppBackground()
-            VStack(spacing: 26) {
+            VStack(spacing: 24) {
                 HStack {
                     Button { dismiss() } label: {
                         Image(systemName: "chevron.down")
@@ -75,18 +78,25 @@ struct WalkSessionLiveView: View {
 
                 Spacer()
 
-                // الساعة
+                // التايمر دايم فوق
+                if finished {
+                    Image(systemName: "checkmark.seal.fill")
+                        .font(.system(size: 40, weight: .bold))
+                        .foregroundStyle(Palette.green)
+                        .shadow(color: Palette.green.opacity(0.7), radius: 10)
+                }
                 Text(WalkSession.clock(session.elapsed))
                     .font(.system(size: 64, weight: .heavy, design: .rounded))
                     .foregroundStyle(.white)
                     .monospacedDigit()
                     .contentTransition(.numericText())
 
-                Text(session.isRunning ? L("ماشي الحين…") : L("جاهز تبدأ؟"))
+                Text(statusLine)
                     .font(.system(size: 15, weight: .medium, design: .rounded))
-                    .foregroundStyle(session.isRunning ? Palette.green : Palette.text2)
+                    .foregroundStyle(session.isRunning ? Palette.green : (finished ? Palette.gold : Palette.text2))
+                    .multilineTextAlignment(.center)
 
-                // الأرقام المباشرة
+                // الأرقام تحت
                 HStack(spacing: 12) {
                     StatBox(icon: "figure.walk", value: Fmt.num(session.steps),
                             unit: L("خطوة"), color: Palette.green)
@@ -99,91 +109,58 @@ struct WalkSessionLiveView: View {
 
                 Spacer()
 
-                // زر التشغيل / الإيقاف
-                Button {
-                    if session.isRunning {
-                        session.stop()
-                        showSummary = true
-                    } else {
-                        session.start()
+                // الأزرار
+                if finished {
+                    VStack(spacing: 12) {
+                        Button {
+                            session.start()
+                        } label: {
+                            Label(L("ابدأ من جديد"), systemImage: "arrow.clockwise")
+                        }
+                        .buttonStyle(NeonButtonStyle(colors: [Palette.green, Palette.cyan]))
+
+                        Button {
+                            dismiss()
+                        } label: {
+                            Text(L("تم")).frame(maxWidth: .infinity)
+                        }
+                        .font(.system(size: 15, weight: .bold, design: .rounded))
+                        .foregroundStyle(Palette.text2)
                     }
-                } label: {
-                    Label(session.isRunning ? L("إيقاف") : L("ابدأ"),
-                          systemImage: session.isRunning ? "stop.fill" : "play.fill")
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 28)
+                } else {
+                    Button {
+                        if session.isRunning { session.stop(); Haptics.success() }
+                        else { session.start() }
+                    } label: {
+                        Label(session.isRunning ? L("إيقاف") : L("ابدأ"),
+                              systemImage: session.isRunning ? "stop.fill" : "play.fill")
+                    }
+                    .buttonStyle(NeonButtonStyle(colors: session.isRunning
+                                                 ? [Palette.pink, Palette.orange]
+                                                 : [Palette.green, Palette.cyan]))
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 28)
                 }
-                .buttonStyle(NeonButtonStyle(colors: session.isRunning
-                                             ? [Palette.pink, Palette.orange]
-                                             : [Palette.green, Palette.cyan]))
-                .padding(.horizontal, 24)
-                .padding(.bottom, 28)
             }
             .padding(.horizontal, 18)
             .padding(.top, 14)
             .screenWidth()
         }
-        .sheet(isPresented: $showSummary) {
-            if let s = session.summary {
-                WalkSummaryView(summary: s) { dismiss() }
-                    .appEnvironment()
-                    .presentationDetents([.medium])
-                    .presentationDragIndicator(.visible)
-            }
+        .onAppear {
+            // كل ما نفتح الشاشة من جديد نبدأ نظيف (لو مو شغّال تايمر)
+            if !session.isRunning { session.reset() }
         }
     }
-}
 
-// شاشة الملخّص بعد الإيقاف
-struct WalkSummaryView: View {
-    let summary: WalkSession.Summary
-    var onClose: () -> Void = {}
-    @Environment(\.dismiss) private var dismiss
-
-    private var line: String {
-        if summary.steps <= 0 { return L("ما سجّلنا خطوات هالمرة — جرّب مرة ثانية وأنت تمشي.") }
-        return L("مشيت %1$@ خطوة خلال %2$@ 👏", Fmt.num(summary.steps), WalkSession.clock(summary.duration))
-    }
-
-    var body: some View {
-        ZStack {
-            AppBackground()
-            VStack(spacing: 22) {
-                Image(systemName: "checkmark.seal.fill")
-                    .font(.system(size: 46, weight: .bold))
-                    .foregroundStyle(Palette.green)
-                    .shadow(color: Palette.green.opacity(0.7), radius: 10)
-                    .padding(.top, 8)
-
-                Text(line)
-                    .font(.system(size: 18, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                HStack(spacing: 12) {
-                    StatBox(icon: "stopwatch.fill", value: WalkSession.clock(summary.duration),
-                            unit: L("المدة"), color: Palette.violet)
-                    StatBox(icon: "location.north.line.fill", value: Fmt.dec(summary.distanceKm),
-                            unit: L("كم"), color: Palette.cyan)
-                    StatBox(icon: "flame.fill", value: Fmt.num(summary.kcal),
-                            unit: L("سعرة"), color: Palette.orange)
-                }
-                .padding(.horizontal, 18)
-
-                Spacer()
-
-                Button {
-                    dismiss()
-                    onClose()
-                } label: {
-                    Text(L("تمام"))
-                }
-                .buttonStyle(NeonButtonStyle(colors: [Palette.green, Palette.cyan]))
-                .padding(.horizontal, 24)
-                .padding(.bottom, 24)
-            }
-            .padding(.horizontal, 18)
-            .padding(.top, 18)
-            .screenWidth()
+    private var statusLine: String {
+        if session.isRunning { return L("ماشي الحين…") }
+        if finished {
+            return session.steps <= 0
+                ? L("ما سجّلنا خطوات — جرّب وأنت تمشي")
+                : L("خلّصت 👏 هذي حصيلة مشيتك")
         }
+        return L("جاهز تبدأ؟")
     }
 }

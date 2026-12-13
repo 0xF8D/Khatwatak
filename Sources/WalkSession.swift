@@ -75,6 +75,16 @@ final class WalkSession: ObservableObject {
         isRunning = false
     }
 
+    /// يرجّع الشاشة لوضع البداية (قبل ما يبدأ جلسة جديدة)
+    func reset() {
+        guard !isRunning else { return }
+        summary = nil
+        elapsed = 0
+        steps = 0
+        distanceKm = 0
+        kcal = 0
+    }
+
     /// وقت على شكل س:دد:ثث أو دد:ثث
     static func clock(_ t: TimeInterval) -> String {
         let total = Int(t.rounded())

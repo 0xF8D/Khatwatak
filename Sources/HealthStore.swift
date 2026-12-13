@@ -187,18 +187,20 @@ final class HealthStore: ObservableObject {
     /// (أو فورًا لو سبق وأجاب — أبل ما تعيد عرض الشاشة). ما يخلّي المستخدم
     /// يقدّم للصفحة اللي بعدها إلا بعد ما يتعامل مع شاشة السماح.
     func requestAuthForOnboarding(_ done: @escaping (_ granted: Bool) -> Void) {
-        startPedometer()
-        loadPedometerHistory()
         guard HKHealthStore.isHealthDataAvailable() else {
             started = true
             isLoading = false
             access = .unavailable
+            startPedometer()
+            loadPedometerHistory()
             recompute()
             done(false)
             return
         }
         started = true            // عشان start() ما يطلب الإذن مرة ثانية
         activeDay = today
+        // نطلب إذن «صحتي» أول وبروحه — ما نشغّل عدّاد «الحركة واللياقة» قبله،
+        // عشان ما يطلع إذنين بنفس الوقت ويتعارضون (الشاشة تنقفل بسرعة)
         store.requestAuthorization(toShare: [], read: readTypes) { [weak self] ok, error in
             DispatchQueue.main.async {
                 guard let self else { done(false); return }
@@ -215,6 +217,9 @@ final class HealthStore: ObservableObject {
                 self.startQuery()
                 self.startObserver()
                 self.refreshExtras()
+                // الحين بس (بعد ما خلص من شاشة الصحة) نشغّل عدّاد الحركة المباشر
+                self.startPedometer()
+                self.loadPedometerHistory()
                 self.updateAccess()
                 done(ok && error == nil)
             }
