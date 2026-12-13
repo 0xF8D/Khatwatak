@@ -192,17 +192,23 @@ final class HealthStore: ObservableObject {
     /// ويرجّع done بعد ما يرد المستخدم (أو بعد ٣ ثواني كحد أقصى).
     func requestMotionForOnboarding(_ done: @escaping () -> Void) {
         guard CMPedometer.isStepCountingAvailable() else { done(); return }
-        startPedometer()          // يشغّل العدّاد المباشر = يطلع سؤال الحركة
+        let status = CMPedometer.authorizationStatus()
+        startPedometer()          // يشغّل العدّاد المباشر = يطلع سؤال الحركة (لو ما سبق)
         loadPedometerHistory()
+        // سبق وأجاب (مسموح/مرفوض) → ما فيه سؤال، نكمّل بسرعة
+        if status != .notDetermined {
+            DispatchQueue.main.async { done() }
+            return
+        }
+        // فيه سؤال → ننتظر رد المستخدم (أول رد من العدّاد = رد على السؤال)
         var called = false
         let finish = {
             if called { return }
             called = true
             DispatchQueue.main.async { done() }
         }
-        // أول رد من العدّاد = المستخدم رد على السؤال
         historyPedometer.queryPedometerData(from: today, to: Date()) { _, _ in finish() }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) { finish() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 45) { finish() }  // احتياط طويل
     }
 
     /// صفحة الصحة في التهيئة: يطلب إذن «صحتي» فقط (بدون سؤال الحركة — انطلب قبله).
