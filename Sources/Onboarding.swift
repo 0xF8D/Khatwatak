@@ -348,13 +348,13 @@ struct OnboardingView: View {
     private func allowPage(icon: String, colors: [Color], _ request: @escaping () -> Void) -> some View {
         GeometryReader { geo in
             ZStack {
-                // اللوقو فقط، بالثلث العلوي
+                // اللوقو فقط، بأعلى الشاشة
                 permIcon(icon, colors)
-                    .position(x: geo.size.width / 2, y: geo.size.height * 0.29)
+                    .position(x: geo.size.width / 2, y: geo.size.height * 0.15)
 
                 // السهم + «اضغط هنا» تحت زر «السماح» مباشرة
                 VStack(spacing: 0) {
-                    Spacer().frame(height: geo.size.height * 0.645)
+                    Spacer().frame(height: geo.size.height * 0.70)
                     HStack(spacing: 0) {
                         // فراغ من جهة البداية يدفع السهم للجهة الخلفية (حيث زر «السماح»)
                         Spacer(minLength: 0).frame(width: geo.size.width * 0.55)
