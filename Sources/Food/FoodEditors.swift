@@ -54,6 +54,7 @@ struct IngredientEditor: View {
         looking = true
         scanMessage = nil
         scannedCode = code
+        manualBarcode = code   // السكان يعبّي الرقم في الخانة تلقائي
         fromOurDB = false
         Task {
             do {

@@ -28,8 +28,17 @@ enum Reminder {
     /// الإشعارات القديمة (قبل v2.7) نشيلها
     private static let legacyIDs = ["darbak.reminder.today", "darbak.reminder.tomorrow"]
 
-    static func requestAuthorization() {
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+    static func requestAuthorization(_ done: ((Bool) -> Void)? = nil) {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { granted, _ in
+            DispatchQueue.main.async { done?(granted) }
+        }
+    }
+
+    /// حالة إذن الإشعارات (عشان صفحة التهيئة تعرف هل سبق وسأل)
+    static func authStatus(_ done: @escaping (UNAuthorizationStatus) -> Void) {
+        UNUserNotificationCenter.current().getNotificationSettings { s in
+            DispatchQueue.main.async { done(s.authorizationStatus) }
+        }
     }
 
     static func reschedule(steps: Int, goal: Int) {

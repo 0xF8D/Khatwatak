@@ -31,7 +31,8 @@ struct DarbakApp: App {
                     if Onboarding.accepted { health.start() }
                     friends.start()
                     RemoteConfig.shared.refresh(force: true)
-                    Reminder.requestAuthorization()
+                    // الإشعارات تنطلب في صفحة التهيئة، مب أول ما يفتح. بعد القبول فقط.
+                    if Onboarding.accepted { Reminder.requestAuthorization() }
                     _ = PlusStore.shared
                     await CommunityStore.shared.refreshStatus()
                     await CommunityStore.shared.migrateBoardDefaultOn()

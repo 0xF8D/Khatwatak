@@ -130,7 +130,12 @@ final class HealthStore: ObservableObject {
         [HKQuantityType(.stepCount),
          HKQuantityType(.distanceWalkingRunning),
          HKQuantityType(.activeEnergyBurned),
-         HKQuantityType(.flightsClimbed)]
+         HKQuantityType(.flightsClimbed),
+         // لتعبئة صفحة «تجهيز» تلقائيًا (الوزن/الطول/الجنس/العمر)
+         HKQuantityType(.bodyMass),
+         HKQuantityType(.height),
+         HKCharacteristicType(.biologicalSex),
+         HKCharacteristicType(.dateOfBirth)]
     }
 
     init() {
@@ -183,28 +188,38 @@ final class HealthStore: ObservableObject {
         requestHealth()
     }
 
-    /// للتهيئة: يطلب الإذن ويرجّع `done` أول ما يخلص المستخدم من شاشة أبل
-    /// (أو فورًا لو سبق وأجاب — أبل ما تعيد عرض الشاشة). ما يخلّي المستخدم
-    /// يقدّم للصفحة اللي بعدها إلا بعد ما يتعامل مع شاشة السماح.
-    /// `shown` = هل انعرضت شاشة «صحتي» فعليًا (false لو أبل رفضت تعرضها لأنه سبق وأجاب)
-    func requestAuthForOnboarding(_ done: @escaping (_ shown: Bool) -> Void) {
+    /// صفحة اللياقة في التهيئة: يطلب إذن الحركة فقط (سؤال «الحركة واللياقة»)
+    /// ويرجّع done بعد ما يرد المستخدم (أو بعد ٣ ثواني كحد أقصى).
+    func requestMotionForOnboarding(_ done: @escaping () -> Void) {
+        guard CMPedometer.isStepCountingAvailable() else { done(); return }
+        startPedometer()          // يشغّل العدّاد المباشر = يطلع سؤال الحركة
+        loadPedometerHistory()
+        var called = false
+        let finish = {
+            if called { return }
+            called = true
+            DispatchQueue.main.async { done() }
+        }
+        // أول رد من العدّاد = المستخدم رد على السؤال
+        historyPedometer.queryPedometerData(from: today, to: Date()) { _, _ in finish() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) { finish() }
+    }
+
+    /// صفحة الصحة في التهيئة: يطلب إذن «صحتي» فقط (بدون سؤال الحركة — انطلب قبله).
+    /// `shown` = هل انعرضت شاشة «صحتي» فعليًا.
+    func requestHealthOnly(_ done: @escaping (_ shown: Bool) -> Void) {
         guard HKHealthStore.isHealthDataAvailable() else {
             started = true
             isLoading = false
             access = .unavailable
-            startPedometer()
-            loadPedometerHistory()
             recompute()
             done(false)
             return
         }
         started = true            // عشان start() ما يطلب الإذن مرة ثانية
         activeDay = today
-        // نشيك أول: أبل راح تعرض الشاشة ولا لأ (سبق وأجاب)
         store.getRequestStatusForAuthorization(toShare: [], read: readTypes) { [weak self] status, _ in
             let willShow = (status == .shouldRequest)
-            // مهم: عرض شاشة «صحتي» لازم يكون على الخيط الرئيسي، وإلا تتصرف غلط
-            // وتنقفل بسرعة. ونطلبها بروحها قبل عدّاد الحركة عشان ما يتعارضون.
             DispatchQueue.main.async {
                 guard let self else { done(willShow); return }
                 self.store.requestAuthorization(toShare: [], read: self.readTypes) { [weak self] _, error in
@@ -223,15 +238,45 @@ final class HealthStore: ObservableObject {
                         self.startQuery()
                         self.startObserver()
                         self.refreshExtras()
-                        // الحين بس (بعد ما خلص من شاشة الصحة) نشغّل عدّاد الحركة المباشر
-                        self.startPedometer()
-                        self.loadPedometerHistory()
                         self.updateAccess()
                         done(willShow)
                     }
                 }
             }
         }
+    }
+
+    /// يقرأ بيانات جسمك من «صحتي» لتعبئة صفحة «تجهيز» تلقائيًا.
+    /// يرجّع ما لقيه (أي شي ما حصله = nil) على الخيط الرئيسي.
+    func fetchBodyMetrics(_ done: @escaping (_ male: Bool?, _ age: Int?, _ kg: Double?, _ cm: Double?) -> Void) {
+        var male: Bool? = nil
+        var age: Int? = nil
+        if let sex = try? store.biologicalSex().biologicalSex {
+            if sex == .male { male = true } else if sex == .female { male = false }
+        }
+        if let dob = try? store.dateOfBirthComponents(), let y = dob.year {
+            let cur = AppCalendar.local.component(.year, from: Date())
+            let a = cur - y
+            if a > 0 && a < 120 { age = a }
+        }
+        let group = DispatchGroup()
+        var kg: Double? = nil
+        var cm: Double? = nil
+        group.enter()
+        latestQuantity(.bodyMass, unit: .gramUnit(with: .kilo)) { v in kg = v; group.leave() }
+        group.enter()
+        latestQuantity(.height, unit: .meterUnit(with: .centi)) { v in cm = v; group.leave() }
+        group.notify(queue: .main) { done(male, age, kg, cm) }
+    }
+
+    private func latestQuantity(_ id: HKQuantityTypeIdentifier, unit: HKUnit, _ done: @escaping (Double?) -> Void) {
+        let type = HKQuantityType(id)
+        let sort = NSSortDescriptor(key: HKSampleSortIdentifierEndDate, ascending: false)
+        let q = HKSampleQuery(sampleType: type, predicate: nil, limit: 1, sortDescriptors: [sort]) { _, samples, _ in
+            let v = (samples?.first as? HKQuantitySample)?.quantity.doubleValue(for: unit)
+            done(v)
+        }
+        store.execute(q)
     }
 
     private func requestHealth() {

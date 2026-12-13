@@ -20,8 +20,7 @@ enum Onboarding {
 
 struct OnboardingView: View {
     let done: () -> Void
-    /// لو الشاشة انبنت من جديد بعد الموافقة (مثلاً رجع ثيمك من النسخة المحفوظة)، نكمل من صفحة أبل بدل ما نبدأ من الأول
-    @State private var page = Onboarding.accepted ? 5 : 0
+    @State private var page = Onboarding.accepted ? 9 : 0
     @State private var agreed = Onboarding.accepted
     @State private var finished = false
     @State private var committed = Onboarding.accepted
@@ -31,21 +30,37 @@ struct OnboardingView: View {
     @State private var healthNoSheet = false
     /// بعد ربط صحتي: نعرض شاشة «جارٍ الاستيراد» ونحن نقرأ السجل
     @State private var importing = false
+    @State private var notifAsked = false
+    @State private var notifAsking = false
+    @State private var fitnessAsked = false
+    @State private var fitnessAsking = false
+    // صفحة «تجهيز»
+    @State private var sWeight = ""
+    @State private var sHeight = ""
+    @State private var sAge = ""
+    @State private var sMale = true
+    @State private var setupLoaded = false
+    @State private var metricsFromHealth = false
     @ObservedObject private var apple = AppleAccount.shared
     @ObservedObject private var friends = FriendStore.shared
     @ObservedObject private var health = HealthStore.shared
     @ObservedObject private var plus = PlusStore.shared
     @State private var pname = ""
 
-    // ترتيب الصفحات: ٠..٢ تعريف · الموافقة · الصحة · أبل · بلس
-    private var consentTag: Int { pages.count }       // ٣
-    private var healthTag: Int { pages.count + 1 }    // ٤
-    private var appleTag: Int { pages.count + 2 }     // ٥
-    private var plusTag: Int { pages.count + 3 }      // ٦
+    // ترتيب الصفحات: أبل · ٣ تعريفية · الموافقة · إشعارات · لياقة · صحة · تجهيز · بلس
+    private var appleTag: Int { 0 }
+    private var introStart: Int { 1 }                         // ١،٢،٣
+    private var consentTag: Int { introStart + pages.count }  // ٤
+    private var notifTag: Int { consentTag + 1 }              // ٥
+    private var fitnessTag: Int { notifTag + 1 }              // ٦
+    private var healthTag: Int { fitnessTag + 1 }             // ٧
+    private var setupTag: Int { healthTag + 1 }               // ٨
+    private var plusTag: Int { setupTag + 1 }                 // ٩
+    private var totalPages: Int { plusTag + 1 }               // ١٠
 
-    /// الاسم لازم ٣ حروف أو أكثر عشان يكمل
+    /// الاسم: حرف واحد يكفي
     private var nameOK: Bool {
-        pname.trimmingCharacters(in: .whitespacesAndNewlines).count >= 3
+        !pname.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private var healthOK: Bool { health.access == .ok && healthAsked }
@@ -97,60 +112,12 @@ struct OnboardingView: View {
 
                 pageDots
 
-                if page < pages.count {
-                    Button {
-                        withAnimation { page += 1 }
-                    } label: {
-                        Text(L("التالي"))
-                    }
-                    .buttonStyle(NeonButtonStyle(colors: [Palette.cyan, Palette.blue]))
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 24)
-                } else if page == consentTag {
-                    // الاسم إجباري: الزر مقفل لين يكتب اسمه ويوافق (واللف بالإصبع مقفول فوق)
-                    Button {
-                        Haptics.tap()
-                        commitConsent()
-                        withAnimation { page += 1 }
-                    } label: {
-                        Text(L("التالي"))
-                    }
-                    .buttonStyle(NeonButtonStyle(colors: [Palette.cyan, Palette.blue]))
-                    .disabled(!(agreed && nameOK))
-                    .opacity(agreed && nameOK ? 1 : 0.5)
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 24)
-                } else if page == healthTag {
-                    // إجباري: الزر مقفل لين يضغط «اربط صحتي» ويختار من شاشة أبل
-                    Button {
-                        hideKeyboard()
-                        withAnimation { page += 1 }
-                    } label: {
-                        Text(L("التالي"))
-                    }
-                    .buttonStyle(NeonButtonStyle(colors: healthAsked ? [Palette.cyan, Palette.blue] : [Palette.text3, Palette.text3]))
-                    .disabled(!healthAsked)
-                    .opacity(healthAsked ? 1 : 0.5)
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 24)
-                } else if page == appleTag {
-                    // تسجيل أبل اختياري: الزر دايم شغّال، يودّيك لصفحة بلس
-                    Button {
-                        Haptics.tap()
-                        withAnimation { page += 1 }
-                    } label: {
-                        Text(apple.linked ? L("التالي") : L("تخطي"))
-                    }
-                    .buttonStyle(NeonButtonStyle(colors: apple.linked ? [Palette.cyan, Palette.blue] : [Palette.text3, Palette.text3]))
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 24)
-                }
-                // صفحة بلس (الأخيرة): أزرارها جوّا الصفحة نفسها
+                bottomButton
             }
             .screenWidth()
             .onChange(of: page) { _ in hideKeyboard() }   // ينتقل لصفحة ثانية: نقفل الكيبورد
             .onChange(of: apple.linked) { linked in
-                // سجل دخول بأبل في صفحة أبل: نقدّمه لصفحة بلس (مب نكمّل على طول)
+                // سجل دخول بأبل في صفحة أبل (أول صفحة): نقدّمه للتعريفية تلقائي
                 guard linked, page == appleTag else { return }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
                     if page == appleTag { withAnimation { page += 1 } }
@@ -170,16 +137,54 @@ struct OnboardingView: View {
         }
     }
 
+    /// الزر السفلي حسب الصفحة. صفحة أبل وصفحة بلس أزرارها جوّاها.
+    @ViewBuilder private var bottomButton: some View {
+        if page == appleTag || page == plusTag {
+            EmptyView()
+        } else if page >= introStart && page < consentTag {
+            navButton(L("التالي"), on: true) { withAnimation { page += 1 } }
+        } else if page == consentTag {
+            navButton(L("التالي"), on: agreed && nameOK) {
+                Haptics.tap(); commitConsent(); withAnimation { page += 1 }
+            }
+        } else if page == notifTag {
+            navButton(L("التالي"), on: notifAsked) { withAnimation { page += 1 } }
+        } else if page == fitnessTag {
+            navButton(L("التالي"), on: fitnessAsked) { withAnimation { page += 1 } }
+        } else if page == healthTag {
+            navButton(L("التالي"), on: healthAsked) { hideKeyboard(); withAnimation { page += 1 } }
+        } else if page == setupTag {
+            navButton(setupValid ? L("احفظ وتابع") : L("تابع"), on: true) {
+                Haptics.tap(); saveSetup(); withAnimation { page += 1 }
+            }
+        }
+    }
+
+    private func navButton(_ title: String, on: Bool, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) { Text(title) }
+            .buttonStyle(NeonButtonStyle(colors: on ? [Palette.cyan, Palette.blue] : [Palette.text3, Palette.text3]))
+            .disabled(!on)
+            .opacity(on ? 1 : 0.5)
+            .padding(.horizontal, 24)
+            .padding(.bottom, 24)
+    }
+
     /// الصفحة الحالية (بدون TabView — عشان ما فيه سحب)
     @ViewBuilder private var currentPageView: some View {
-        if page < pages.count {
-            pageView(pages[page])
+        if page == appleTag {
+            applePage
+        } else if page >= introStart && page < consentTag {
+            pageView(pages[page - introStart])
         } else if page == consentTag {
             consentPage
+        } else if page == notifTag {
+            notifPage
+        } else if page == fitnessTag {
+            fitnessPage
         } else if page == healthTag {
             healthPage
-        } else if page == appleTag {
-            applePage
+        } else if page == setupTag {
+            setupPage
         } else {
             onboardingPlusPage
         }
@@ -188,7 +193,7 @@ struct OnboardingView: View {
     /// نقاط التقدم (بدل مؤشر TabView)
     private var pageDots: some View {
         HStack(spacing: 8) {
-            ForEach(0..<(pages.count + 4), id: \.self) { i in
+            ForEach(0..<totalPages, id: \.self) { i in
                 Circle()
                     .fill(i == page ? Palette.cyan : Color.white.opacity(0.22))
                     .frame(width: 7, height: 7)
@@ -223,6 +228,25 @@ struct OnboardingView: View {
         done()
     }
 
+    // MARK: - صفحة «تجهيز»
+
+    /// بيانات صفحة التجهيز صالحة؟ (ضمن حدود منطقية)
+    private var setupValid: Bool {
+        guard let w = Num.parse(sWeight), let h = Num.parse(sHeight), let a = Num.parse(sAge) else { return false }
+        return w >= 25 && w <= 350 && h >= 100 && h <= 250 && a >= 10 && a <= 100
+    }
+
+    /// يحفظ بيانات الجسم كـ profile (يستخدم في حاسبة السعرات) — وينحفظ بحسابه تلقائي عبر النسخة الاحتياطية.
+    private func saveSetup() {
+        hideKeyboard()
+        guard let w = Num.parse(sWeight), let h = Num.parse(sHeight), let a = Num.parse(sAge), setupValid else { return }
+        let prev = FoodStore.shared.profile
+        FoodStore.shared.profile = Profile(weight: w, height: h, age: Int(a), male: sMale,
+                                           activity: prev?.activity ?? .light,
+                                           plan: prev?.plan ?? .maintain)
+        Task { await AccountBackup.uploadIfNeeded(force: true) }
+    }
+
     /// نخلّي شاشة «جارٍ الاستيراد» تبين لين السجل يجهز (أو لين ٦ ثواني كحد أقصى)،
     /// وبعدها نقفلها ونقدّم المستخدم لصفحة أبل. أقل مدة ٢٫٦ ثانية عشان ما تومض بسرعة.
     private func startImportWatch() {
@@ -235,7 +259,7 @@ struct OnboardingView: View {
                 Haptics.tap()
                 withAnimation {
                     importing = false
-                    if page == healthTag { page += 1 }   // لصفحة أبل
+                    if page == healthTag { page += 1 }   // لصفحة «تجهيز»
                 }
             } else {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { tick() }
@@ -283,7 +307,7 @@ struct OnboardingView: View {
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
 
-            // الاسم إجباري: يطلع في القروب والصدارة
+            // الاسم إجباري: يطلع في القروبات والمنافسة
             VStack(alignment: .leading, spacing: 6) {
                 Label(L("اسمك"), systemImage: "person.fill")
                     .font(.system(size: 14, weight: .bold, design: .rounded))
@@ -296,16 +320,13 @@ struct OnboardingView: View {
                     .padding(.horizontal, 14).padding(.vertical, 12)
                     .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14))
                     .overlay(RoundedRectangle(cornerRadius: 14).stroke(Palette.cyan.opacity(nameOK ? 0.5 : 0.18), lineWidth: 1))
-                Label(L("اسمك بيظهر في الصدارة والقروبات"), systemImage: "trophy.fill")
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
-                    .foregroundStyle(Palette.gold)
             }
             .padding(14)
             .glassCard()
 
             VStack(alignment: .leading, spacing: 12) {
                 point("iphone", L("خطواتك تنقرا من «صحتي» وتبقى في جوالك."))
-                point("person.3.fill", L("اسمك ومجموع خطواتك اليومي يظهرون في الصدارة والقروبات (تقدر تخفي ظهورك أي وقت من الإعدادات)."))
+                point("person.3.fill", L("اسمك ومجموع خطواتك اليومي يظهرون في القروبات والمنافسة (تقدر تخفي ظهورك أي وقت من الإعدادات)."))
                 point("nosign", L("ما فيه إعلانات ولا تتبع، وما نبيع بياناتك."))
                 point("bell.fill", L("نرسل لك إشعارات عن قروبك، وأخبار وتحديات خطوتك. تقدر توقفها أي وقت من الإعدادات."))
                 point("trash.fill", L("تقدر تحذف حسابك وبياناتك أي وقت من الإعدادات."))
@@ -343,6 +364,22 @@ struct OnboardingView: View {
 
     private var applePage: some View {
         VStack(spacing: 18) {
+            // «تخطي» صغير فوق يسار — نبي أكثر الناس يسجلون دخول، فنخليه خفيف
+            HStack {
+                Spacer()
+                Button {
+                    Haptics.tap()
+                    withAnimation { page += 1 }
+                } label: {
+                    Text(L("تخطي"))
+                        .font(.system(size: 14, weight: .semibold, design: .rounded))
+                        .foregroundStyle(Palette.text3)
+                        .padding(.horizontal, 14).padding(.vertical, 7)
+                        .background(Color.white.opacity(0.06), in: Capsule())
+                }
+            }
+            .padding(.top, 6)
+
             Spacer()
             Image(systemName: "apple.logo")
                 .font(.system(size: 56, weight: .bold))
@@ -350,7 +387,7 @@ struct OnboardingView: View {
             Text(L("احفظ حسابك"))
                 .font(.system(size: 26, weight: .heavy, design: .rounded))
                 .foregroundStyle(.white)
-            Text(L("سجل دخول بأبل عشان ما يضيع حسابك لو غيرت جوالك أو حذفت التطبيق. ولو عندك حساب من قبل، يرجع لك."))
+            Text(L("سجل دخول بأبل عشان ما يضيع حسابك لو غيرت جوالك أو حذفت التطبيق. ولو عندك حساب من قبل، يرجع لك كل شي."))
                 .font(.system(size: 15, weight: .medium, design: .rounded))
                 .foregroundStyle(Palette.text2)
                 .multilineTextAlignment(.center)
@@ -370,9 +407,6 @@ struct OnboardingView: View {
                     .foregroundStyle(Palette.orange)
                     .multilineTextAlignment(.center)
             }
-            Text(L("اختياري، تقدر تسويه بعدين من الإعدادات"))
-                .font(.system(size: 12, design: .rounded))
-                .foregroundStyle(Palette.text3)
             Spacer()
             Spacer()
         }
@@ -413,11 +447,12 @@ struct OnboardingView: View {
                     healthAsking = true
                     // ننتظر لين المستخدم يخلص من شاشة «صحتي» (السماح/الرفض)
                     // وبعدها بس نفتح له زر «التالي» — ما يقدّم قبل ما يتعامل معها
-                    HealthStore.shared.requestAuthForOnboarding { shown in
+                    // إذن «صحتي» فقط (سؤال الحركة انطلب في صفحة اللياقة قبل)
+                    HealthStore.shared.requestHealthOnly { shown in
                         healthAsking = false
                         healthAsked = true
                         healthNoSheet = !shown   // أبل ما عرضت الشاشة (سبق وأجاب)
-                        // عرض الشاشة انعرضت فعلاً → نطلّع شاشة «جارٍ الاستيراد» ونكمّل تلقائي
+                        // عرض الشاشة انعرضت فعلاً → نطلّع شاشة «جارٍ الاستيراد» ونكمّل تلقائي لصفحة «تجهيز»
                         if shown {
                             withAnimation { importing = true }
                             startImportWatch()
@@ -461,6 +496,187 @@ struct OnboardingView: View {
             Spacer()
         }
         .padding(.horizontal, 24)
+    }
+
+    // MARK: - صفحة الإشعارات
+
+    private var notifPage: some View {
+        VStack(spacing: 18) {
+            Spacer()
+            permIcon("bell.badge.fill", [Palette.violet, Palette.blue])
+            Text(L("خلّك على خبر"))
+                .font(.system(size: 26, weight: .heavy, design: .rounded))
+                .foregroundStyle(.white)
+            Text(L("نذكّرك بهدفك اليومي، ونخبرك لو أحد تعدّاك في القروب أو التحدي. تقدر توقفها أي وقت من الإعدادات."))
+                .font(.system(size: 15, weight: .medium, design: .rounded))
+                .foregroundStyle(Palette.text2)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 24)
+            if notifAsked {
+                Label(L("تم ✓"), systemImage: "checkmark.seal.fill")
+                    .font(.system(size: 16, weight: .bold, design: .rounded))
+                    .foregroundStyle(Palette.green)
+                    .padding(.top, 6)
+            } else {
+                Button {
+                    guard !notifAsking else { return }
+                    Haptics.tap()
+                    notifAsking = true
+                    Reminder.requestAuthorization { _ in
+                        notifAsking = false
+                        notifAsked = true
+                    }
+                } label: {
+                    HStack(spacing: 8) {
+                        if notifAsking { ProgressView().tint(.white) }
+                        else { Image(systemName: "bell.fill") }
+                        Text(L("السماح بالإشعارات"))
+                    }
+                }
+                .buttonStyle(NeonButtonStyle(colors: [Palette.violet, Palette.blue]))
+                .disabled(notifAsking)
+                .padding(.horizontal, 24)
+                .padding(.top, 6)
+            }
+            Spacer()
+            Spacer()
+        }
+        .padding(.horizontal, 24)
+        .onAppear {
+            // لو سبق وأجاب على الإشعارات، ما نعيد — نفتح له التالي على طول
+            Reminder.authStatus { status in
+                if status != .notDetermined { notifAsked = true }
+            }
+        }
+    }
+
+    // MARK: - صفحة اللياقة (الحركة)
+
+    private var fitnessPage: some View {
+        VStack(spacing: 18) {
+            Spacer()
+            permIcon("figure.run", [Palette.green, Palette.cyan])
+            Text(L("عدّاد الحركة"))
+                .font(.system(size: 26, weight: .heavy, design: .rounded))
+                .foregroundStyle(.white)
+            Text(L("يخلّي خطواتك تتحدّث مباشرة وأنت تمشي، حتى قبل ما تزامن الساعة. اضغط «السماح» واختر «السماح»."))
+                .font(.system(size: 15, weight: .medium, design: .rounded))
+                .foregroundStyle(Palette.text2)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 24)
+            if fitnessAsked {
+                Label(L("تم ✓"), systemImage: "checkmark.seal.fill")
+                    .font(.system(size: 16, weight: .bold, design: .rounded))
+                    .foregroundStyle(Palette.green)
+                    .padding(.top, 6)
+            } else {
+                Button {
+                    guard !fitnessAsking else { return }
+                    Haptics.tap()
+                    fitnessAsking = true
+                    HealthStore.shared.requestMotionForOnboarding {
+                        fitnessAsking = false
+                        fitnessAsked = true
+                    }
+                } label: {
+                    HStack(spacing: 8) {
+                        if fitnessAsking { ProgressView().tint(.white) }
+                        else { Image(systemName: "figure.walk") }
+                        Text(L("السماح باللياقة والحركة"))
+                    }
+                }
+                .buttonStyle(NeonButtonStyle(colors: [Palette.green, Palette.cyan]))
+                .disabled(fitnessAsking)
+                .padding(.horizontal, 24)
+                .padding(.top, 6)
+            }
+            Spacer()
+            Spacer()
+        }
+        .padding(.horizontal, 24)
+    }
+
+    private func permIcon(_ symbol: String, _ colors: [Color]) -> some View {
+        ZStack {
+            Circle()
+                .fill(RadialGradient(colors: [colors[0].opacity(0.4), .clear], center: .center, startRadius: 4, endRadius: 110))
+                .frame(width: 220, height: 220)
+            Image(systemName: symbol)
+                .font(.system(size: 58, weight: .bold))
+                .foregroundStyle(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing))
+                .shadow(color: colors[0].opacity(0.6), radius: 18)
+        }
+    }
+
+    // MARK: - صفحة «تجهيز» (بيانات الجسم)
+
+    private var setupPage: some View {
+        VStack(spacing: 16) {
+            Spacer(minLength: 8)
+            Image(systemName: "figure.mixed.cardio")
+                .font(.system(size: 46, weight: .bold))
+                .foregroundStyle(LinearGradient(colors: [Palette.orange, Palette.pink], startPoint: .topLeading, endPoint: .bottomTrailing))
+            Text(L("تجهيز"))
+                .font(.system(size: 26, weight: .heavy, design: .rounded))
+                .foregroundStyle(.white)
+            Text(L("عشان نحسب لك السعرات والمسافة بدقة. تقدر تعدّلها أي وقت من حاسبة السعرات."))
+                .font(.system(size: 14, weight: .medium, design: .rounded))
+                .foregroundStyle(Palette.text2)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 20)
+
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 12) {
+                    InputField(title: L("الوزن"), text: $sWeight, placeholder: "75", keyboard: .decimalPad, suffix: L("كجم"))
+                    InputField(title: L("الطول"), text: $sHeight, placeholder: "172", keyboard: .numberPad, suffix: L("سم"))
+                }
+                HStack(alignment: .bottom, spacing: 12) {
+                    InputField(title: L("العمر"), text: $sAge, placeholder: "25", keyboard: .numberPad, suffix: L("سنة"))
+                    Picker("", selection: $sMale) {
+                        Text(L("ذكر")).tag(true)
+                        Text(L("أنثى")).tag(false)
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(maxWidth: .infinity)
+                    .padding(.bottom, 8)
+                }
+                if metricsFromHealth {
+                    Label(L("عبّيناها لك من «صحتي» — عدّلها لو تبي"), systemImage: "heart.text.square.fill")
+                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .foregroundStyle(Palette.pink)
+                }
+            }
+            .padding(16)
+            .glassCard()
+            .padding(.horizontal, 24)
+
+            Text(L("اختياري — تقدر تتخطاها وتجهّزها بعدين"))
+                .font(.system(size: 11, design: .rounded))
+                .foregroundStyle(Palette.text3)
+            Spacer(minLength: 8)
+        }
+        .onAppear {
+            guard !setupLoaded else { return }
+            setupLoaded = true
+            // لو عنده profile محفوظ من قبل، نعبّيه
+            if let p = FoodStore.shared.profile {
+                sWeight = Num.string(p.weight); sHeight = Num.string(p.height)
+                sAge = String(p.age); sMale = p.male
+                return
+            }
+            // وإلا نحاول نجيبها من «صحتي»
+            HealthStore.shared.fetchBodyMetrics { male, age, kg, cm in
+                var got = false
+                if sWeight.isEmpty, let kg { sWeight = Num.string((kg * 10).rounded() / 10); got = true }
+                if sHeight.isEmpty, let cm { sHeight = Num.string(cm.rounded()); got = true }
+                if sAge.isEmpty, let age { sAge = String(age); got = true }
+                if let male { sMale = male; got = true }
+                if got { metricsFromHealth = true }
+            }
+        }
     }
 
     // MARK: - شاشة «جارٍ الاستيراد» (بعد ربط صحتي)
