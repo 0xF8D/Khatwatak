@@ -1,0 +1,85 @@
+name: Check build processing
+
+# يسأل App Store Connect عن حالة معالجة بناء معيّن (TestFlight)، ويضل يراقب
+# لين يجهز (VALID) أو يفشل أو يخلص الوقت. يشتغل يدوي أو عبر dispatch.
+
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: "رقم البناء (CFBundleVersion)"
+        required: true
+        default: "151"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      BUILD: ${{ github.event.inputs.build }}
+    steps:
+      - name: Install deps
+        run: python3 -m pip install --quiet pyjwt cryptography
+
+      - name: Watch processing
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          BUNDLE_ID: com.f8d.steps
+        run: |
+          python3 - <<'PY'
+          import jwt, time, os, json, urllib.request, urllib.parse, sys
+
+          key = os.environ["ASC_KEY_P8"]
+          kid = os.environ["ASC_KEY_ID"]
+          iss = os.environ["ASC_ISSUER_ID"]
+          bundle = os.environ["BUNDLE_ID"]
+          build = os.environ["BUILD"].strip()
+
+          def token():
+              now = int(time.time())
+              return jwt.encode(
+                  {"iss": iss, "iat": now, "exp": now + 600, "aud": "appstoreconnect-v1"},
+                  key, algorithm="ES256", headers={"kid": kid, "typ": "JWT"})
+
+          def api(path):
+              req = urllib.request.Request("https://api.appstoreconnect.apple.com" + path)
+              req.add_header("Authorization", "Bearer " + token())
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  return json.load(r)
+
+          # نجيب معرّف التطبيق من bundle id
+          apps = api("/v1/apps?" + urllib.parse.urlencode({"filter[bundleId]": bundle}))
+          if not apps.get("data"):
+              print("ما لقينا التطبيق للـ bundle:", bundle); sys.exit(2)
+          app_id = apps["data"][0]["id"]
+          print("app id:", app_id, "| نراقب البناء:", build, flush=True)
+
+          deadline = time.time() + 40 * 60
+          while True:
+              q = urllib.parse.urlencode({
+                  "filter[app]": app_id,
+                  "filter[version]": build,
+                  "limit": "1",
+                  "sort": "-uploadedDate",
+                  "fields[builds]": "version,processingState,uploadedDate",
+              })
+              data = api("/v1/builds?" + q).get("data", [])
+              if not data:
+                  state = "NOT_FOUND_YET"
+              else:
+                  state = data[0]["attributes"]["processingState"]
+              ts = time.strftime("%H:%M:%S")
+              print(f"[{ts}] build {build} → {state}", flush=True)
+              if state == "VALID":
+                  print("=== READY === البناء", build, "جاهز على TestFlight ✅")
+                  sys.exit(0)
+              if state in ("INVALID", "FAILED"):
+                  print("=== FAILED === أبل رفضت/فشلت معالجة البناء", build)
+                  sys.exit(1)
+              if time.time() > deadline:
+                  print("=== TIMEOUT === لسه قيد المعالجة بعد ٤٠ دقيقة")
+                  sys.exit(3)
+              time.sleep(60)
+          PY
