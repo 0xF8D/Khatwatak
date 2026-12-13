@@ -29,15 +29,19 @@ struct OnboardingView: View {
     @State private var healthAsking = false
     /// أبل ما عرضت شاشة السماح (سبق وأجاب) → نوجّهه للإعدادات
     @State private var healthNoSheet = false
+    /// بعد ربط صحتي: نعرض شاشة «جارٍ الاستيراد» ونحن نقرأ السجل
+    @State private var importing = false
     @ObservedObject private var apple = AppleAccount.shared
     @ObservedObject private var friends = FriendStore.shared
     @ObservedObject private var health = HealthStore.shared
+    @ObservedObject private var plus = PlusStore.shared
     @State private var pname = ""
 
-    // ترتيب الصفحات: ٠..٢ تعريف · الموافقة · الصحة · أبل
+    // ترتيب الصفحات: ٠..٢ تعريف · الموافقة · الصحة · أبل · بلس
     private var consentTag: Int { pages.count }       // ٣
     private var healthTag: Int { pages.count + 1 }    // ٤
     private var appleTag: Int { pages.count + 2 }     // ٥
+    private var plusTag: Int { pages.count + 3 }      // ٦
 
     /// الاسم لازم ٣ حروف أو أكثر عشان يكمل
     private var nameOK: Bool {
@@ -70,6 +74,18 @@ struct OnboardingView: View {
     var body: some View {
         ZStack {
             AppBackground()
+            content
+            // شاشة «جارٍ الاستيراد» فوق الكل — تغطي وقت قراءة السجل بعد ربط صحتي
+            if importing {
+                importOverlay
+                    .transition(.opacity)
+                    .zIndex(10)
+            }
+        }
+    }
+
+    private var content: some View {
+        ZStack {
             VStack(spacing: 0) {
                 // بدون سحب بالإصبع: التنقل بالأزرار فقط، عشان ما يقدر يقدّم ولا يرجّع
                 // (ولا يسوي سبام) — من «خصوصيتك تهمنا» وكل الصفحات بعدها.
@@ -117,23 +133,28 @@ struct OnboardingView: View {
                     .opacity(healthAsked ? 1 : 0.5)
                     .padding(.horizontal, 24)
                     .padding(.bottom, 24)
-                } else {
+                } else if page == appleTag {
+                    // تسجيل أبل اختياري: الزر دايم شغّال، يودّيك لصفحة بلس
                     Button {
-                        finish()
+                        Haptics.tap()
+                        withAnimation { page += 1 }
                     } label: {
-                        Text(apple.linked ? L("يلا نبدأ") : L("تخطي"))
+                        Text(apple.linked ? L("التالي") : L("تخطي"))
                     }
                     .buttonStyle(NeonButtonStyle(colors: apple.linked ? [Palette.cyan, Palette.blue] : [Palette.text3, Palette.text3]))
                     .padding(.horizontal, 24)
                     .padding(.bottom, 24)
                 }
+                // صفحة بلس (الأخيرة): أزرارها جوّا الصفحة نفسها
             }
             .screenWidth()
             .onChange(of: page) { _ in hideKeyboard() }   // ينتقل لصفحة ثانية: نقفل الكيبورد
             .onChange(of: apple.linked) { linked in
-                // سجل دخول بأبل: نقفل الترحيب ونبدأ على طول
+                // سجل دخول بأبل في صفحة أبل: نقدّمه لصفحة بلس (مب نكمّل على طول)
                 guard linked, page == appleTag else { return }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { finish() }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                    if page == appleTag { withAnimation { page += 1 } }
+                }
             }
             .onAppear {
                 // لو عنده اسم حقيقي من قبل (مو Walker التلقائي) نعبّيه له
@@ -157,15 +178,17 @@ struct OnboardingView: View {
             consentPage
         } else if page == healthTag {
             healthPage
-        } else {
+        } else if page == appleTag {
             applePage
+        } else {
+            onboardingPlusPage
         }
     }
 
     /// نقاط التقدم (بدل مؤشر TabView)
     private var pageDots: some View {
         HStack(spacing: 8) {
-            ForEach(0..<(pages.count + 3), id: \.self) { i in
+            ForEach(0..<(pages.count + 4), id: \.self) { i in
                 Circle()
                     .fill(i == page ? Palette.cyan : Color.white.opacity(0.22))
                     .frame(width: 7, height: 7)
@@ -198,6 +221,27 @@ struct OnboardingView: View {
         Onboarding.accept()
         HealthStore.shared.start()   // ضمان: لو تخطى زر الصحة، الإذن يطلب هنا
         done()
+    }
+
+    /// نخلّي شاشة «جارٍ الاستيراد» تبين لين السجل يجهز (أو لين ٦ ثواني كحد أقصى)،
+    /// وبعدها نقفلها ونقدّم المستخدم لصفحة أبل. أقل مدة ٢٫٦ ثانية عشان ما تومض بسرعة.
+    private func startImportWatch() {
+        let minShow = 2.6, cap = 6.0
+        let begin = Date()
+        func tick() {
+            guard importing else { return }
+            let elapsed = Date().timeIntervalSince(begin)
+            if (!health.isLoading && elapsed >= minShow) || elapsed >= cap {
+                Haptics.tap()
+                withAnimation {
+                    importing = false
+                    if page == healthTag { page += 1 }   // لصفحة أبل
+                }
+            } else {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { tick() }
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + minShow) { tick() }
     }
 
     private func pageView(_ p: Page) -> some View {
@@ -373,6 +417,11 @@ struct OnboardingView: View {
                         healthAsking = false
                         healthAsked = true
                         healthNoSheet = !shown   // أبل ما عرضت الشاشة (سبق وأجاب)
+                        // عرض الشاشة انعرضت فعلاً → نطلّع شاشة «جارٍ الاستيراد» ونكمّل تلقائي
+                        if shown {
+                            withAnimation { importing = true }
+                            startImportWatch()
+                        }
                     }
                 } label: {
                     HStack(spacing: 8) {
@@ -414,6 +463,165 @@ struct OnboardingView: View {
         .padding(.horizontal, 24)
     }
 
+    // MARK: - شاشة «جارٍ الاستيراد» (بعد ربط صحتي)
+
+    private var importOverlay: some View {
+        ZStack {
+            AppBackground()
+            VStack(spacing: 22) {
+                Spacer()
+                ImportPulse()
+                Text(L("جارٍ الاستيراد…"))
+                    .font(.system(size: 26, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.white)
+                Text(L("نحلّل خطواتك ونبني لك سجلك الكامل. ثانية بس وتطلع لك 👟"))
+                    .font(.system(size: 15, weight: .medium, design: .rounded))
+                    .foregroundStyle(Palette.text2)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 36)
+                if health.todaySteps > 0 {
+                    Text(L("%1$@ خطوة اليوم", Fmt.num(health.todaySteps)))
+                        .font(.system(size: 15, weight: .heavy, design: .rounded))
+                        .foregroundStyle(Palette.cyan)
+                        .padding(.top, 2)
+                }
+                Spacer()
+                ImportBar()
+                    .frame(height: 6)
+                    .padding(.horizontal, 60)
+                Text(L("يجري استيراد البيانات…"))
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Palette.text3)
+                    .padding(.top, 6)
+                    .padding(.bottom, 40)
+            }
+            .screenWidth()
+        }
+    }
+
+    // MARK: - صفحة بلس داخل التهيئة (آخر صفحة)
+
+    private var onboardingPlusPage: some View {
+        VStack(spacing: 16) {
+            Spacer()
+            ZStack {
+                RoundedRectangle(cornerRadius: 26, style: .continuous)
+                    .fill(LinearGradient(colors: [Palette.goldLight, Palette.gold, Palette.goldDeep],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .frame(width: 84, height: 84)
+                    .shadow(color: Palette.gold.opacity(0.5), radius: 20)
+                Image(systemName: "crown.fill")
+                    .font(.system(size: 38, weight: .bold))
+                    .foregroundStyle(Color(hex: 0x3A2600))
+            }
+            HStack(spacing: 7) {
+                Text(L("خطوتك")).foregroundStyle(.white)
+                Text(L("بلس")).foregroundStyle(LinearGradient(colors: [Palette.goldLight, Palette.gold], startPoint: .top, endPoint: .bottom))
+            }
+            .font(.system(size: 28, weight: .heavy, design: .rounded))
+
+            VStack(alignment: .leading, spacing: 11) {
+                plusPoint("person.3.fill", L("سوّ قروبك وتحدى أخوياك"))
+                plusPoint("flag.checkered", L("تحديات على كيفك + كل أرقامك القديمة"))
+                plusPoint("fork.knife", L("حاسبة السعرات والأكل"))
+                plusPoint("paintpalette.fill", L("ثيمات وهالة ذهبية ❄️"))
+            }
+            .padding(16)
+            .glassCard(tint: Palette.gold)
+            .padding(.horizontal, 24)
+
+            Spacer()
+
+            if plus.active {
+                // عنده بلس أصلاً (شراء/هدية/تجربة شغّالة) — نكمّل بس
+                if plus.trialActive && !plus.purchased && !plus.granted {
+                    Label(L("تجربتك شغّالة — باقي %1$@ يوم", "\(plus.trialDaysLeft)"), systemImage: "gift.fill")
+                        .font(.system(size: 14, weight: .heavy, design: .rounded))
+                        .foregroundStyle(Palette.gold)
+                } else {
+                    Label(L("بلس مفعّل عندك ✓"), systemImage: "checkmark.seal.fill")
+                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .foregroundStyle(Palette.green)
+                }
+                Button { finish() } label: { Text(L("يلا نبدأ")) }
+                    .buttonStyle(NeonButtonStyle(colors: [Palette.cyan, Palette.blue]))
+                    .padding(.horizontal, 24).padding(.top, 8)
+            } else if plus.canStartTrial {
+                Button {
+                    Haptics.tap()
+                    Task {
+                        await plus.startTrial()
+                        finish()
+                    }
+                } label: {
+                    if plus.busy { ProgressView().tint(Color(hex: 0x3A2600)) }
+                    else { Label(L("ابدأ تجربتك المجانية · ٣ أيام"), systemImage: "gift.fill") }
+                }
+                .buttonStyle(NeonButtonStyle(colors: [Palette.goldLight, Palette.goldDeep]))
+                .disabled(plus.busy)
+                .padding(.horizontal, 24)
+
+                Text(L("بدون بطاقة وبدون خصم — تنفتح لك كل مميزات بلس ٣ أيام، وبعدها يرجع المجاني تلقائي."))
+                    .font(.system(size: 11, weight: .medium, design: .rounded))
+                    .foregroundStyle(Palette.text3)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 30)
+                    .padding(.top, 4)
+
+                Button(L("لاحقًا")) { finish() }
+                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Palette.text2)
+                    .disabled(plus.busy)
+                    .padding(.top, 6)
+            } else {
+                // جرّب التجربة من قبل → يشتري أو يكمّل مجاني
+                Button {
+                    Haptics.tap()
+                    Task { await plus.buy() }
+                } label: {
+                    if plus.busy { ProgressView().tint(Color(hex: 0x3A2600)) }
+                    else { Label(L("اشترك في بلس · %1$@", plus.priceText), systemImage: "crown.fill") }
+                }
+                .buttonStyle(NeonButtonStyle(colors: [Palette.goldLight, Palette.goldDeep]))
+                .disabled(plus.busy)
+                .padding(.horizontal, 24)
+
+                Button(L("أكمل بالمجاني")) { finish() }
+                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Palette.text2)
+                    .disabled(plus.busy)
+                    .padding(.top, 8)
+            }
+
+            if let m = plus.message {
+                Text(m)
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Palette.orange)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 6)
+            }
+            Spacer()
+        }
+        .padding(.bottom, 10)
+    }
+
+    private func plusPoint(_ icon: String, _ text: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .font(.system(size: 14, weight: .bold))
+                .foregroundStyle(Palette.gold)
+                .frame(width: 30, height: 30)
+                .background(Palette.gold.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            Text(text)
+                .font(.system(size: 14, weight: .semibold, design: .rounded))
+                .foregroundStyle(.white)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+    }
+
     private func point(_ icon: String, _ text: String) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: icon)
@@ -424,6 +632,51 @@ struct OnboardingView: View {
                 .font(.system(size: 14, weight: .medium, design: .rounded))
                 .foregroundStyle(.white)
                 .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+// MARK: - عناصر شاشة الاستيراد
+
+/// قلب ينبض مع هالة — أثناء استيراد السجل
+private struct ImportPulse: View {
+    @State private var pulse = false
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(RadialGradient(colors: [Palette.pink.opacity(0.4), .clear], center: .center, startRadius: 4, endRadius: 120))
+                .frame(width: 240, height: 240)
+                .scaleEffect(pulse ? 1.12 : 0.88)
+            Image(systemName: "heart.fill")
+                .font(.system(size: 62, weight: .bold))
+                .foregroundStyle(LinearGradient(colors: [Palette.pink, Palette.orange], startPoint: .topLeading, endPoint: .bottomTrailing))
+                .shadow(color: Palette.pink.opacity(0.6), radius: 18)
+                .scaleEffect(pulse ? 1.08 : 0.94)
+        }
+        .onAppear {
+            withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { pulse = true }
+        }
+    }
+}
+
+/// شريط تقدم غير محدد (يروح ويجي) — إحساس بالشغل
+private struct ImportBar: View {
+    @State private var x: CGFloat = -1
+    var body: some View {
+        GeometryReader { geo in
+            Capsule()
+                .fill(Color.white.opacity(0.08))
+                .overlay(alignment: .leading) {
+                    Capsule()
+                        .fill(LinearGradient(colors: [Palette.cyan, Palette.blue], startPoint: .leading, endPoint: .trailing))
+                        .frame(width: geo.size.width * 0.4)
+                        .offset(x: x * geo.size.width)
+                }
+                .clipShape(Capsule())
+                .onAppear {
+                    x = -0.4
+                    withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: false)) { x = 1.0 }
+                }
         }
     }
 }
