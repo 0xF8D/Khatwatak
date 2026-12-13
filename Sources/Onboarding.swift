@@ -191,7 +191,8 @@ struct OnboardingView: View {
     }
 
     private func finish() {
-        guard !finished else { return }
+        // ما نكمّل ونطلّع المستخدم وشاشة «صحتي» مفتوحة (عشان ما تنقفل بوجهه)
+        guard !finished, !healthAsking else { return }
         finished = true
         Haptics.success()
         Onboarding.accept()

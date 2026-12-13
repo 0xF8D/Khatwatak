@@ -203,29 +203,32 @@ final class HealthStore: ObservableObject {
         // نشيك أول: أبل راح تعرض الشاشة ولا لأ (سبق وأجاب)
         store.getRequestStatusForAuthorization(toShare: [], read: readTypes) { [weak self] status, _ in
             let willShow = (status == .shouldRequest)
-            // نطلب إذن «صحتي» بروحه — ما نشغّل عدّاد «الحركة واللياقة» قبله،
-            // عشان ما يطلع إذنين بنفس الوقت ويتعارضون (الشاشة تنقفل بسرعة)
-            self?.store.requestAuthorization(toShare: [], read: self?.readTypes ?? []) { _, error in
-                DispatchQueue.main.async {
-                    guard let self else { done(willShow); return }
-                    if let error {
-                        self.errorMessage = error.localizedDescription
-                        self.authError = error.localizedDescription
-                        self.authFailed = true
-                        self.isLoading = false
-                    } else {
-                        self.authFailed = false
-                        self.authError = nil
+            // مهم: عرض شاشة «صحتي» لازم يكون على الخيط الرئيسي، وإلا تتصرف غلط
+            // وتنقفل بسرعة. ونطلبها بروحها قبل عدّاد الحركة عشان ما يتعارضون.
+            DispatchQueue.main.async {
+                guard let self else { done(willShow); return }
+                self.store.requestAuthorization(toShare: [], read: self.readTypes) { [weak self] _, error in
+                    DispatchQueue.main.async {
+                        guard let self else { done(willShow); return }
+                        if let error {
+                            self.errorMessage = error.localizedDescription
+                            self.authError = error.localizedDescription
+                            self.authFailed = true
+                            self.isLoading = false
+                        } else {
+                            self.authFailed = false
+                            self.authError = nil
+                        }
+                        self.healthReady = true
+                        self.startQuery()
+                        self.startObserver()
+                        self.refreshExtras()
+                        // الحين بس (بعد ما خلص من شاشة الصحة) نشغّل عدّاد الحركة المباشر
+                        self.startPedometer()
+                        self.loadPedometerHistory()
+                        self.updateAccess()
+                        done(willShow)
                     }
-                    self.healthReady = true
-                    self.startQuery()
-                    self.startObserver()
-                    self.refreshExtras()
-                    // الحين بس (بعد ما خلص من شاشة الصحة) نشغّل عدّاد الحركة المباشر
-                    self.startPedometer()
-                    self.loadPedometerHistory()
-                    self.updateAccess()
-                    done(willShow)
                 }
             }
         }
