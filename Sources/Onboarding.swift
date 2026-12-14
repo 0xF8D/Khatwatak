@@ -72,10 +72,10 @@ struct OnboardingView: View {
         }
         .screenWidth()
         .onChange(of: apple.linked) { linked in
-            // سجّل دخول بأبل في أول صفحة: نقدّمه تلقائي
-            guard linked, page == appleTag else { return }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-                if page == appleTag { withAnimation { page += 1 } }
+            // سجّل دخول بأبل في أول صفحة: نقدّمه تلقائي كأنه ضغط «تخطي»
+            guard linked, page == appleTag, !finished else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                if page == appleTag { withAnimation { page = fitnessExplainTag } }
             }
         }
         .onAppear {
@@ -221,7 +221,7 @@ struct OnboardingView: View {
     }
 
     private var fitnessAllowPage: some View {
-        allowPage(icon: "figure.run", colors: [Palette.green, Palette.cyan], hintTop: 0.715) {
+        allowPage(icon: "figure.run", colors: [Palette.green, Palette.cyan], hintTop: 0.73) {
             guard !fitnessAsking, !fitnessAsked else { return }
             fitnessAsking = true
             HealthStore.shared.requestMotionForOnboarding {
@@ -331,7 +331,7 @@ struct OnboardingView: View {
     }
 
     private var notifAllowPage: some View {
-        allowPage(icon: "bell.badge.fill", colors: [Palette.violet, Palette.blue], hintTop: 0.655) {
+        allowPage(icon: "bell.badge.fill", colors: [Palette.violet, Palette.blue], hintTop: 0.70) {
             guard !notifAsking, !notifAsked else { return }
             notifAsking = true
             Reminder.requestAuthorization { _ in
