@@ -359,7 +359,7 @@ struct OnboardingView: View {
                     Spacer().frame(height: geo.size.height * hintTop)
                     HStack(spacing: 0) {
                         // فراغ من جهة البداية يدفع السهم للجهة الخلفية (حيث زر «السماح»)
-                        Spacer(minLength: 0).frame(width: geo.size.width * 0.60)
+                        Spacer(minLength: 0).frame(width: geo.size.width * 0.66)
                         AllowHint(color: colors[0])
                         Spacer(minLength: 0)
                     }
