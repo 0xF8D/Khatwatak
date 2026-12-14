@@ -173,6 +173,9 @@ final class StreakStore: ObservableObject {
         let done = d.integer(forKey: "streakMilestone")
         guard let m = Self.milestones.last(where: { n >= $0 }), m > done else { return }
         d.set(m, forKey: "streakMilestone")
+        // أثناء التهيئة (أول استيراد للسجل): نسجّل الوسام بس بدون احتفال ولا بطاقة مشاركة
+        // عشان ما يطلع «شارك سلسلتك» فنص المقدمة.
+        guard Onboarding.accepted else { return }
         if UIApplication.shared.applicationState == .active {
             HealthStore.shared.celebrateStreak(m)
             // بعد الاحتفال: بطاقة مشاركة

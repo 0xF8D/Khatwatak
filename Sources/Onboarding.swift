@@ -119,12 +119,8 @@ struct OnboardingView: View {
     @ViewBuilder private var bottomButton: some View {
         if page == fitnessExplainTag || page == notifExplainTag {
             navButton(L("الاستمرار")) { withAnimation { page += 1 } }
-        } else if page == healthTag {
-            Button(L("تخطّي")) { hideKeyboard(); withAnimation { page += 1 } }
-                .font(.system(size: 14, weight: .semibold, design: .rounded))
-                .foregroundStyle(Palette.text3)
-                .padding(.bottom, 22)
         }
+        // صفحة «صحتي» إجبارية: ما فيها «تخطّي». التقدّم يصير بعد «اربط صحتي».
     }
 
     private func navButton(_ title: String, _ action: @escaping () -> Void) -> some View {

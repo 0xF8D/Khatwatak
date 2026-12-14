@@ -136,19 +136,23 @@ struct RootView: View {
             YearRecap.scheduleNotification()
             if !Onboarding.accepted { showOnboarding = true }
         }
-        .sheet(isPresented: $community.showPioneer) {
+        // أثناء التهيئة ما نطلع أي شيت فوقها (لا بطاقة سلسلة ولا رائد ولا هدية)
+        .sheet(isPresented: Binding(get: { community.showPioneer && !showOnboarding },
+                                    set: { community.showPioneer = $0 })) {
             if let n = community.pioneer {
                 PioneerSheet(number: n, name: friends.trimmedName, joined: community.pioneerAt, isMe: true)
                     .appEnvironment()
                     .presentationDetents([.large])
             }
         }
-        .sheet(item: Binding(get: { streak.shareDay.map { ShareDay(days: $0) } }, set: { streak.shareDay = $0?.days })) { s in
+        .sheet(item: Binding(get: { showOnboarding ? nil : streak.shareDay.map { ShareDay(days: $0) } },
+                             set: { streak.shareDay = $0?.days })) { s in
             StreakShareSheet(days: s.days)
                 .appEnvironment()
                 .presentationDetents([.large])
         }
-        .sheet(isPresented: $community.showGift) {
+        .sheet(isPresented: Binding(get: { community.showGift && !showOnboarding },
+                                    set: { community.showGift = $0 })) {
             GiftThemeSheet()
                 .appEnvironment()
                 .presentationDetents([.large])
