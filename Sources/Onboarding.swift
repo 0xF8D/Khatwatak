@@ -221,7 +221,7 @@ struct OnboardingView: View {
     }
 
     private var fitnessAllowPage: some View {
-        allowPage(icon: "figure.run", colors: [Palette.green, Palette.cyan], hintTop: 0.675) {
+        allowPage(icon: "figure.run", colors: [Palette.green, Palette.cyan], hintTop: 0.715) {
             guard !fitnessAsking, !fitnessAsked else { return }
             fitnessAsking = true
             HealthStore.shared.requestMotionForOnboarding {
