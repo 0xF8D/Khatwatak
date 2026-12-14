@@ -221,7 +221,7 @@ struct OnboardingView: View {
     }
 
     private var fitnessAllowPage: some View {
-        allowPage(icon: "figure.run", colors: [Palette.green, Palette.cyan]) {
+        allowPage(icon: "figure.run", colors: [Palette.green, Palette.cyan], hintTop: 0.675) {
             guard !fitnessAsking, !fitnessAsked else { return }
             fitnessAsking = true
             HealthStore.shared.requestMotionForOnboarding {
@@ -331,7 +331,7 @@ struct OnboardingView: View {
     }
 
     private var notifAllowPage: some View {
-        allowPage(icon: "bell.badge.fill", colors: [Palette.violet, Palette.blue]) {
+        allowPage(icon: "bell.badge.fill", colors: [Palette.violet, Palette.blue], hintTop: 0.655) {
             guard !notifAsking, !notifAsked else { return }
             notifAsking = true
             Reminder.requestAuthorization { _ in
@@ -345,7 +345,9 @@ struct OnboardingView: View {
     /// صفحة «اضغط هنا»: اللوقو فقط + سهم يوجّه بالضبط لزر «السماح» في رسالة النظام.
     /// زر «السماح» دائمًا على الحافة الخلفية (trailing): يسار الشاشة بالعربي، يمينها بالإنقليزي،
     /// فنضع السهم على الجهة الخلفية باستخدام HStack الذي ينعكس تلقائيًا مع اتجاه اللغة.
-    private func allowPage(icon: String, colors: [Color], _ request: @escaping () -> Void) -> some View {
+    /// hintTop: ارتفاع السهم (نسبة من طول الشاشة). يختلف حسب حجم رسالة النظام:
+    /// رسالة الإشعارات أقصر فأزرارها أعلى، ورسالة اللياقة فيها أيقونة التطبيق فأزرارها أنزل.
+    private func allowPage(icon: String, colors: [Color], hintTop: CGFloat, _ request: @escaping () -> Void) -> some View {
         GeometryReader { geo in
             ZStack {
                 // اللوقو فقط، بأعلى الشاشة
@@ -354,10 +356,10 @@ struct OnboardingView: View {
 
                 // السهم + «اضغط هنا» تحت زر «السماح» مباشرة
                 VStack(spacing: 0) {
-                    Spacer().frame(height: geo.size.height * 0.70)
+                    Spacer().frame(height: geo.size.height * hintTop)
                     HStack(spacing: 0) {
                         // فراغ من جهة البداية يدفع السهم للجهة الخلفية (حيث زر «السماح»)
-                        Spacer(minLength: 0).frame(width: geo.size.width * 0.55)
+                        Spacer(minLength: 0).frame(width: geo.size.width * 0.60)
                         AllowHint(color: colors[0])
                         Spacer(minLength: 0)
                     }
