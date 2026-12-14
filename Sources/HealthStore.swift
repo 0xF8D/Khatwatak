@@ -176,8 +176,12 @@ final class HealthStore: ObservableObject {
             self?.checkMilestones()
         }
 
-        startPedometer()
-        loadPedometerHistory()
+        // إذن الحركة ينطلب فقط في التهيئة (صفحة اللياقة). خارجها: لو ما تحدّد الإذن بعد،
+        // ما نسأل المستخدم كل ما يفتح التطبيق — نعتمد على «صحتي». لو سبق سمح/رفض نكمّل عادي.
+        if CMPedometer.authorizationStatus() != .notDetermined {
+            startPedometer()
+            loadPedometerHistory()
+        }
 
         guard HKHealthStore.isHealthDataAvailable() else {
             isLoading = false
