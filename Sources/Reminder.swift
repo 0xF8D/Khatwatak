@@ -72,11 +72,12 @@ enum Reminder {
                 body: L("آخر فرصة! باقيلك %1$@ خطوة وينقفل اليوم ⏳", "\(Fmt.num(remaining))"))
         }
 
-        // السلسلة: لو عندك سلسلة وباقي ما وصلت هدف اليوم
+        // السلسلة: تنحسب على ١٠٬٠٠٠ خطوة مهما كان الهدف
         let streak = StreakStore.shared.current
-        if streak > 0 && remaining > 0 {
+        let streakRemaining = max(StreakStore.target - steps, 0)
+        if streak > 0 && streakRemaining > 0 {
             add(streakSlot, on: today, tag: "today",
-                body: L("🔥 سلسلتك %1$@ يوم! باقيلك %2$@ خطوة لا تنقطع", "\(Fmt.num(streak))", "\(Fmt.num(remaining))"))
+                body: L("🔥 سلسلتك %1$@ يوم! باقيلك %2$@ خطوة لـ١٠٬٠٠٠ عشان ما تنقطع", "\(Fmt.num(streak))", "\(Fmt.num(streakRemaining))"))
         }
 
         // بكرة: احتياط لو ما انفتح التطبيق (بدون أرقام)

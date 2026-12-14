@@ -103,39 +103,31 @@ struct RootView: View {
     private var locked: Bool { (config.mustUpdate || config.maintenance) && !friends.isAdmin }
 
     var body: some View {
-        TabView(selection: $tab) {
-            HomeView(openProgress: { tab = .progress })
-                .tabItem { Label(L("خطواتي"), systemImage: "figure.walk") }
-                .tag(AppTab.home)
-            BadgesView()
-                .tabItem { Label(L("إنجازاتي"), systemImage: "star.circle.fill") }
-                .tag(AppTab.progress)
-            FriendsView()
-                .tabItem { Label(L("القروب"), systemImage: "person.3.fill") }
-                .tag(AppTab.friends)
-            CaloriesView()
-                .tabItem { Label(L("السعرات"), systemImage: "fork.knife") }
-                .tag(AppTab.calories)
-            StatsView()
-                .tabItem { Label(L("أرقامي"), systemImage: "chart.bar.fill") }
-                .tag(AppTab.stats)
-        }
-        .tint(Palette.cyan)
-        // الثيم تغير: نعيد بناء الواجهة بالألوان الجديدة
-        .id(theme.current)
-        .overlay { CelebrationHost() }
-        // ملخص السنة: يطلع يوم ١ يناير أول ما تفتح التطبيق
-        .overlay { YearRecapHost(ready: !splash && !showOnboarding && !locked) }
-        // تحديث إجباري: التطبيق يتغبش وراه ويوقف
-        .blur(radius: locked ? 18 : 0)
-        .allowsHitTesting(!locked)
-        .animation(.easeInOut(duration: 0.35), value: locked)
-        .overlay { ForceUpdateGate() }
-        .overlay { MaintenanceGate() }
-        .overlay {
+        ZStack {
+            themedTabs
+                .overlay { CelebrationHost() }
+                // ملخص السنة: يطلع يوم ١ يناير أول ما تفتح التطبيق
+                .overlay { YearRecapHost(ready: !splash && !showOnboarding && !locked) }
+                // تحديث إجباري: التطبيق يتغبش وراه ويوقف
+                .blur(radius: locked ? 18 : 0)
+                .allowsHitTesting(!locked)
+                .animation(.easeInOut(duration: 0.35), value: locked)
+                .overlay { ForceUpdateGate() }
+                .overlay { MaintenanceGate() }
+
+            // التهيئة فوق كل شي وخارج نطاق إعادة بناء الثيم: لو تغيّر الثيم أثناءها
+            // (مثلاً بعد «رجّع حسابي») ما تتهدم ولا يومض التطبيق تحتها ولا يرجع الترتيب لورا.
+            if showOnboarding {
+                OnboardingView { withAnimation(.easeInOut(duration: 0.3)) { showOnboarding = false } }
+                    .appEnvironment()
+                    .transition(.opacity)
+                    .zIndex(100)
+            }
+
             if splash {
                 SplashView()
                     .transition(.opacity)
+                    .zIndex(200)
             }
         }
         .task {
@@ -161,14 +153,34 @@ struct RootView: View {
                 .appEnvironment()
                 .presentationDetents([.large])
         }
-        .fullScreenCover(isPresented: $showOnboarding) {
-            OnboardingView { showOnboarding = false }
-                .appEnvironment()
-        }
         .onChange(of: friends.importTick) { _ in
             // فتحت رابط دعوة: نوديك لصفحة القروب
             tab = .friends
         }
+    }
+
+    // التبويبات بألوان الثيم. الـ id هنا فقط عشان تنعاد الألوان لما يتغيّر الثيم،
+    // وهو معزول عن التهيئة فوقها (ما يأثّر عليها).
+    private var themedTabs: some View {
+        TabView(selection: $tab) {
+            HomeView(openProgress: { tab = .progress })
+                .tabItem { Label(L("خطواتي"), systemImage: "figure.walk") }
+                .tag(AppTab.home)
+            BadgesView()
+                .tabItem { Label(L("إنجازاتي"), systemImage: "star.circle.fill") }
+                .tag(AppTab.progress)
+            FriendsView()
+                .tabItem { Label(L("القروب"), systemImage: "person.3.fill") }
+                .tag(AppTab.friends)
+            CaloriesView()
+                .tabItem { Label(L("السعرات"), systemImage: "fork.knife") }
+                .tag(AppTab.calories)
+            StatsView()
+                .tabItem { Label(L("أرقامي"), systemImage: "chart.bar.fill") }
+                .tag(AppTab.stats)
+        }
+        .tint(Palette.cyan)
+        .id(theme.current)
     }
 }
 

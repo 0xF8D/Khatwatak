@@ -13,6 +13,8 @@ final class StreakStore: ObservableObject {
     static let freeCap = 4
     static let plusCap = 8
     static let milestones = [3, 7, 14, 30, 60, 100, 365]
+    /// السلسلة تنحسب فقط على ١٠٬٠٠٠ خطوة باليوم — ثابت مهما كان هدف المستخدم (عشان ما يصير تلاعب)
+    static let target = 10_000
 
     @Published private(set) var current = 0
     /// تطلع بطاقة مشاركة السلسلة (عند ٣، ٧، ١٤، ٣٠، ٦٠، ١٠٠)
@@ -76,7 +78,7 @@ final class StreakStore: ObservableObject {
             while day <= yesterday && guardCount < 60 {
                 guardCount += 1
                 let k = Self.key(day)
-                let reached = (steps[day] ?? 0) >= goal
+                let reached = (steps[day] ?? 0) >= Self.target
                 if !reached && !frozenSet.contains(k) && left > 0,
                    let prev = cal.date(byAdding: .day, value: -1, to: day),
                    counts(prev, steps: steps, goal: goal, frozen: frozenSet) {
@@ -107,10 +109,10 @@ final class StreakStore: ObservableObject {
             guard let prev = cal.date(byAdding: .day, value: -1, to: day) else { break }
             day = prev
         }
-        if (steps[today] ?? 0) >= goal { n += 1 }
+        if (steps[today] ?? 0) >= Self.target { n += 1 }
 
         real = n
-        StreakSnapshot(days: DemoMode.on ? DemoMode.streak : n, reachedToday: (steps[today] ?? 0) >= goal, day: today).save()
+        StreakSnapshot(days: DemoMode.on ? DemoMode.streak : n, reachedToday: (steps[today] ?? 0) >= Self.target, day: today).save()
         if DemoMode.on {
             if current != DemoMode.streak { current = DemoMode.streak }
             sendIfNeeded()
@@ -127,7 +129,8 @@ final class StreakStore: ObservableObject {
     }
 
     private func counts(_ day: Date, steps: [Date: Int], goal: Int, frozen: Set<String>) -> Bool {
-        (steps[day] ?? 0) >= goal || frozen.contains(Self.key(day))
+        // السلسلة ثابتة على ١٠٬٠٠٠ خطوة مهما كان الهدف
+        (steps[day] ?? 0) >= Self.target || frozen.contains(Self.key(day))
     }
 
     /// كل جمعة: تجميد (أو اثنين لبلس)
@@ -275,7 +278,7 @@ struct StreakSheet: View {
     @State private var showShare = false
 
     var body: some View {
-        let reachedToday = health.todaySteps >= settings.goal
+        let reachedToday = health.todaySteps >= StreakStore.target
         ZStack {
             AppBackground()
             ScrollView {
@@ -286,8 +289,8 @@ struct StreakSheet: View {
                     Text(Fmt.streakDays(streak.current))
                         .font(.system(size: 26, weight: .heavy, design: .rounded))
                         .foregroundStyle(.white)
-                    Text(reachedToday ? L("وصلت هدفك اليوم ✓ السلسلة محسوبة") :
-                            L("باقيلك %1$@ خطوة اليوم عشان تزيد السلسلة", "\(Fmt.num(max(settings.goal - health.todaySteps, 0)))"))
+                    Text(reachedToday ? L("وصلت ١٠٬٠٠٠ خطوة اليوم ✓ السلسلة محسوبة") :
+                            L("باقيلك %1$@ خطوة اليوم عشان تزيد السلسلة", "\(Fmt.num(max(StreakStore.target - health.todaySteps, 0)))"))
                         .font(.system(size: 14, weight: .semibold, design: .rounded))
                         .foregroundStyle(reachedToday ? Palette.green : Palette.text2)
                         .multilineTextAlignment(.center)
@@ -338,7 +341,7 @@ struct StreakSheet: View {
                         .buttonStyle(NeonButtonStyle(colors: [Palette.orange, Palette.pink]))
                     }
 
-                    Text(L("السلسلة تنحسب على هدفك اليومي (%1$@ خطوة)", "\(Fmt.num(settings.goal))"))
+                    Text(L("السلسلة تنحسب على ١٠٬٠٠٠ خطوة باليوم (مهما كان هدفك)"))
                         .font(.system(size: 11, design: .rounded))
                         .foregroundStyle(Palette.text3)
                 }

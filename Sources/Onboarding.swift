@@ -82,6 +82,11 @@ struct OnboardingView: View {
             // انبنت من جديد وأنت مكمّل التهيئة ومسجّل بأبل: لا تعيد الترحيب
             if Onboarding.accepted && apple.linked {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { finish() }
+            } else if apple.linked && page == appleTag && !finished {
+                // مسجّل بأبل وواقف بأول صفحة: قدّمه تلقائي (احتياط لو ما اشتغل onChange)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                    if page == appleTag { withAnimation { page = fitnessExplainTag } }
+                }
             }
         }
     }
@@ -318,7 +323,7 @@ struct OnboardingView: View {
             Text(L("فعّل التذكيرات"))
                 .font(.system(size: 26, weight: .heavy, design: .rounded))
                 .foregroundStyle(.white)
-            Text(L("نذكّرك بهدفك اليومي، ونخبرك لو أحد تعدّاك في القروب أو التحدي. تقدر توقفها أي وقت. اضغط «الاستمرار» وبعدها «السماح»."))
+            Text(L("نذكّرك بهدفك اليومي، ونقولك لو أحد تعدّاك في القروب أو التحدي. اضغط «الاستمرار» وبعدها «السماح»."))
                 .font(.system(size: 15, weight: .medium, design: .rounded))
                 .foregroundStyle(Palette.text2)
                 .multilineTextAlignment(.center)

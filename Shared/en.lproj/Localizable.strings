@@ -541,7 +541,7 @@
 "نص اليوم راح وأنت على %1$@ خطوة، قم تمشى شوي 🚶" = "Half the day is gone and you're at %1$@ steps, go for a walk 🚶";
 "باقيلك %1$@ خطوة على هدفك يا وحش 💪" = "%1$@ steps to your goal, beast 💪";
 "آخر فرصة! باقيلك %1$@ خطوة وينقفل اليوم ⏳" = "Last chance! %1$@ steps left before the day ends ⏳";
-"🔥 سلسلتك %1$@ يوم! باقيلك %2$@ خطوة لا تنقطع" = "🔥 Your streak is %1$@ days! %2$@ steps left so it doesn't break";
+"🔥 سلسلتك %1$@ يوم! باقيلك %2$@ خطوة لـ١٠٬٠٠٠ عشان ما تنقطع" = "🔥 Your streak is %1$@ days! %2$@ steps left to reach 10,000 so it doesn't break";
 "لا تنسى هدفك اليوم %1$@ خطوة يا وحش 💪 افتح خطوتك وشوف كم باقي لك" = "Don't forget your goal today, %1$@ steps 💪 Open Khatwatak and see how much is left";
 "الإعدادات" = "Settings";
 "خطوتك بلس" = "Khatwatak Plus";
@@ -614,12 +614,12 @@
 "🔥 %1$@ يوم ورا بعض!" = "🔥 %1$@ days in a row!";
 "سلسلتك مولعة. كمّل ولا توقف 💪" = "Your streak is on fire. Keep going 💪";
 "%1$@ يوم ورا بعض" = "%1$@ days in a row";
-"وصلت هدفك اليوم ✓ السلسلة محسوبة" = "You hit your goal today ✓ Streak counted";
+"وصلت ١٠٬٠٠٠ خطوة اليوم ✓ السلسلة محسوبة" = "You hit 10,000 steps today ✓ Streak counted";
 "باقيلك %1$@ خطوة اليوم عشان تزيد السلسلة" = "%1$@ steps left today to grow your streak";
 "عندك %1$@ من %2$@ تجميد" = "You have %1$@ of %2$@ freezes";
 "لو فاتك يوم، ينصرف تجميد تلقائي وما تنقطع سلسلتك. الجاي بعد %1$@ يوم (الجمعة)" = "If you miss a day, a freeze is used automatically and your streak won't break. Next one in %1$@ days (Friday)";
 "مع بلس: تجميدين كل جمعة، ولين ٨ تجميدات" = "With Plus: two freezes every Friday, up to 8";
-"السلسلة تنحسب على هدفك اليومي (%1$@ خطوة)" = "The streak is based on your daily goal (%1$@ steps)";
+"السلسلة تنحسب على ١٠٬٠٠٠ خطوة باليوم (مهما كان هدفك)" = "The streak counts only on 10,000 steps a day (whatever your goal is)";
 "الثيم" = "Theme";
 "🎁 اختار ثيم هدية" = "🎁 Pick a gift theme";
 "الباقي لمشتركين بلس 👑" = "The rest are for Plus members 👑";
@@ -836,6 +836,6 @@
 "فعّل الوصول إلى الحركة" = "Enable Motion access";
 "لاحقًا" = "Later";
 "نحلّل خطواتك ونبني لك سجلك الكامل. ثانية بس وتطلع لك 👟" = "We're analyzing your steps and building your full history. Just a second 👟";
-"نذكّرك بهدفك اليومي، ونخبرك لو أحد تعدّاك في القروب أو التحدي. تقدر توقفها أي وقت. اضغط «الاستمرار» وبعدها «السماح»." = "We'll remind you of your daily goal and tell you if someone passes you in the group or challenge. You can turn them off anytime. Tap \"Continue\" then \"Allow\".";
+"نذكّرك بهدفك اليومي، ونقولك لو أحد تعدّاك في القروب أو التحدي. اضغط «الاستمرار» وبعدها «السماح»." = "We'll remind you of your daily goal and tell you if someone passes you in the group or challenge. Tap \"Continue\" then \"Allow\".";
 "نقرأ خطواتك وعمرك وطولك ووزنك من «صحتي» (الجوال والساعة) عشان نحسب لك بدقة.\n\nفعّل كل الموضوعات واختر «كل البيانات المسجلة» عشان يطلع لك سجلك كامل." = "We read your steps, age, height and weight from Health (phone and watch) to calculate accurately.\n\nTurn on all categories and choose \"All recorded data\" so your full history appears.";
 "يجري استيراد البيانات…" = "Importing data…";
