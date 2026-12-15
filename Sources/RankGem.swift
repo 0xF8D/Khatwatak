@@ -6,7 +6,7 @@
 import SwiftUI
 
 enum GemStyle: Int {
-    case bronze, silver, gold, ruby, royal, diamond
+    case bronze, silver, gold, ruby, royal, diamond, legendary
 
     /// فاتح، وسط، غامق، أغمق
     var palette: [Color] {
@@ -17,6 +17,7 @@ enum GemStyle: Int {
         case .ruby: return [Color(hex: 0xFF9AA8), Color(hex: 0xE0213F), Color(hex: 0x9C0C24), Color(hex: 0x5C0414)]
         case .royal: return [Color(hex: 0xE8C8FF), Color(hex: 0x9B4DFF), Color(hex: 0x5F1FB8), Color(hex: 0x2C0A66)]
         case .diamond: return [Color(hex: 0xFFFFFF), Color(hex: 0xD9FBFF), Color(hex: 0x8FE9FF), Color(hex: 0x4FB6E8)]
+        case .legendary: return [Color(hex: 0xFFF3C0), Color(hex: 0xFFC24D), Color(hex: 0xB24BFF), Color(hex: 0x3A0E7A)]
         }
     }
 
@@ -28,6 +29,7 @@ enum GemStyle: Int {
         case .ruby: return Color(hex: 0xFF3A5C)
         case .royal: return Color(hex: 0xB46BFF)
         case .diamond: return Color(hex: 0x9FF0FF)
+        case .legendary: return Color(hex: 0xD08BFF)
         }
     }
 
@@ -40,6 +42,7 @@ enum GemStyle: Int {
         case .ruby: return (10, 68, 76, 0.48, true, -90)
         case .royal: return (12, 62, 82, 0.46, true, -75)
         case .diamond: return (0, 0, 0, 0, false, 0)
+        case .legendary: return (16, 70, 78, 0.46, true, -90)
         }
     }
 }
@@ -67,7 +70,7 @@ struct RankGem: View {
 
     var body: some View {
         ZStack {
-            if effects && style == .diamond {
+            if effects && (style == .diamond || style == .legendary) {
                 Rays(color: style.glow)
                     .frame(width: size * 1.15, height: size * 1.15)
                     .rotationEffect(.degrees(spin ? 360 : 0))
@@ -91,7 +94,7 @@ struct RankGem: View {
         .onAppear {
             guard effects else { return }
             withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true)) { twinkle = true }
-            if style == .diamond {
+            if style == .diamond || style == .legendary {
                 withAnimation(.linear(duration: 18).repeatForever(autoreverses: false)) { spin = true }
             }
         }
@@ -100,7 +103,7 @@ struct RankGem: View {
     /// مواقع اللمعات (من ٢٠٠×٢٠٨)
     private var sparkles: some View {
         let spots: [(CGFloat, CGFloat, CGFloat)] = [(150, 52, 9), (56, 150, 6), (160, 148, 7), (48, 62, 8), (100, 26, 12), (30, 104, 7)]
-        let count = style == .diamond ? 6 : min(tier, 4)
+        let count = (style == .diamond || style == .legendary) ? 6 : min(tier, 4)
         return ZStack {
             ForEach(0..<count, id: \.self) { i in
                 let s = spots[i]

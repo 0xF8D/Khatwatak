@@ -36,7 +36,9 @@ struct Rank: Identifiable {
         Rank(title: L("ذهبي"), colors: [Color(hex: 0xFFE14D), Color(hex: 0xE0A800)], from: 25, to: 44, gem: .gold),
         Rank(title: L("ياقوتي"), colors: [Color(hex: 0xFF5C77), Color(hex: 0x9C0C24)], from: 45, to: 64, gem: .ruby),
         Rank(title: L("ملكي"), colors: [Color(hex: 0xC48CFF), Color(hex: 0x5F1FB8)], from: 65, to: 84, gem: .royal),
-        Rank(title: L("ماسي"), colors: [Color(hex: 0xE9FCFF), Color(hex: 0x4FB6E8)], from: 85, to: LevelInfo.maxLevel, gem: .diamond)
+        Rank(title: L("ماسي"), colors: [Color(hex: 0xE9FCFF), Color(hex: 0x4FB6E8)], from: 85, to: LevelInfo.maxLevel, gem: .diamond),
+        // أعلى رتبة — بلا نهاية (١٠١ وطالع)
+        Rank(title: L("أسطوري"), colors: [Color(hex: 0xFFD66B), Color(hex: 0xB24BFF)], from: LevelInfo.maxLevel + 1, to: Int.max, gem: .legendary)
     ]
 
     static func of(level: Int) -> Rank {
@@ -45,6 +47,7 @@ struct Rank: Identifiable {
 }
 
 struct LevelInfo: Equatable {
+    /// نهاية رتبة «ماسي» وبداية «أسطوري» (١٠١). المستويات نفسها بلا نهاية.
     static let maxLevel = 100
 
     let level: Int
@@ -52,9 +55,10 @@ struct LevelInfo: Equatable {
     let into: Int      // نقاطك داخل المستوى الحالي
     let need: Int      // كم يحتاج المستوى الحالي عشان تطلع للي بعده
 
-    var isMax: Bool { level >= Self.maxLevel }
-    var fraction: Double { isMax ? 1 : (need > 0 ? min(Double(into) / Double(need), 1) : 0) }
-    var remaining: Int { isMax ? 0 : max(need - into, 0) }
+    // المستويات ما لها سقف: دايم فيه مستوى جاي
+    var isMax: Bool { false }
+    var fraction: Double { need > 0 ? min(Double(into) / Double(need), 1) : 0 }
+    var remaining: Int { max(need - into, 0) }
     var rank: Rank { Rank.of(level: level) }
 
     /// كم XP تحتاج عشان تطلع من هذا المستوى.
@@ -66,7 +70,8 @@ struct LevelInfo: Equatable {
         let total = max(xp, 0)
         var lvl = 1
         var left = total
-        while lvl < Self.maxLevel && left >= Self.cost(of: lvl) {
+        // بلا سقف — نستمر لين تخلص نقاطك (حارس أمان عشان ما تصير حلقة لانهائية)
+        while left >= Self.cost(of: lvl) && lvl < 100_000 {
             left -= Self.cost(of: lvl)
             lvl += 1
         }

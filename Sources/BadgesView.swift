@@ -204,7 +204,8 @@ struct RanksCard: View {
                             .foregroundStyle(Palette.green)
                     }
                     Spacer()
-                    Text(L("من %1$@ إلى %2$@", "\(Fmt.num(r.from))", "\(Fmt.num(r.to))"))
+                    Text(r.to == Int.max ? L("%1$@ فأكثر", "\(Fmt.num(r.from))")
+                                         : L("من %1$@ إلى %2$@", "\(Fmt.num(r.from))", "\(Fmt.num(r.to))"))
                         .font(.system(size: 12, weight: .medium, design: .rounded))
                         .foregroundStyle(current ? Palette.text2 : Palette.text3)
                 }
