@@ -90,6 +90,7 @@ enum AccountBackup {
 
     @MainActor
     private static func apply(_ obj: [String: Any]) {
+        let localTheme = ThemeStore.shared.current   // ثيم الجهاز الحالي قبل ما نكتب فوقه
         func value(_ v: Any) -> Any {
             if let wrap = v as? [String: Any], let b64 = wrap["$data"] as? String, let data = Data(base64Encoded: b64) {
                 return data
@@ -110,8 +111,12 @@ enum AccountBackup {
         WaterStore.shared.reload()
         FoodStore.shared.reload()
         StreakStore.shared.reload()
-        if let raw = SharedStore.defaults.string(forKey: "appTheme"), let t = AppTheme(rawValue: raw) {
-            ThemeStore.shared.set(t)
+        // الثيم: لو المستخدم مغيّر ثيمه على هذا الجهاز نحتفظ فيه — تسجيل الدخول ما يغيّر ثيمك.
+        // نرجّع ثيم النسخة فقط لو الجهاز لسا على النيون الافتراضي (يعني جوال جديد / تهيئة نظيفة).
+        if localTheme != .neon {
+            SharedStore.defaults.set(localTheme.rawValue, forKey: "appTheme")
+        } else if let raw = SharedStore.defaults.string(forKey: "appTheme"), let t = AppTheme(rawValue: raw) {
+            ThemeStore.shared.set(t, animated: false)
         }
         // النسخة اللي رجعت هي نفسها اللي في السيرفر
         d.set(Date().timeIntervalSince1970, forKey: "backupAt")

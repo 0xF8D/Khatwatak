@@ -19,15 +19,20 @@ final class ThemeStore: ObservableObject {
         applyUIKit()
     }
 
-    func set(_ t: AppTheme) {
+    func set(_ t: AppTheme, animated: Bool = true) {
         guard Self.allowed(t) else { return }
         AppTheme.active = t
         SharedStore.defaults.set(t.rawValue, forKey: "appTheme")
         applyUIKit()
-        withAnimation(.easeInOut(duration: 0.3)) { current = t }
+        // بدون أنيميشن (مثلاً عند تسجيل الدخول): تبديل فوري بلا خلط ألوان بين الثيمين
+        if animated {
+            withAnimation(.easeInOut(duration: 0.3)) { current = t }
+            Haptics.tap()
+        } else {
+            current = t
+        }
         WidgetCenter.shared.reloadAllTimelines()
         WatchSync.shared.push()
-        Haptics.tap()
         AppIconSwitcher.apply()
     }
 
