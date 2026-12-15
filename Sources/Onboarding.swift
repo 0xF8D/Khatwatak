@@ -406,7 +406,18 @@ struct OnboardingView: View {
         Onboarding.accept()
         commitAccount()
         HealthStore.shared.start()   // ضمان: لو تخطى الصحة، الإذن يطلب هنا
+        applyPendingTheme()          // الثيم المؤجّل من الاسترجاع ينطبق الآن (دخلنا التطبيق)
         done()
+    }
+
+    /// الثيم اللي رجع من الحساب أثناء التهيئة ننطبّقه هنا فقط (الصفحات كانت نيون).
+    /// التنبيه بتغيير الأيقونة يطلع هنا وهو مقبول — دخلنا «حقت الخطوات».
+    private func applyPendingTheme() {
+        guard let raw = SharedStore.defaults.string(forKey: "pendingTheme"),
+              let t = AppTheme(rawValue: raw) else { return }
+        SharedStore.defaults.removeObject(forKey: "pendingTheme")
+        SharedStore.defaults.set(raw, forKey: "appTheme")
+        ThemeStore.shared.set(t)
     }
 
     /// موافقة ضمنية (شلنا صفحة الموافقة): نفعّل المشاركة والظهور. الاسم يجي من أبل تلقائي.

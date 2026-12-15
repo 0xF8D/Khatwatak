@@ -111,12 +111,19 @@ enum AccountBackup {
         WaterStore.shared.reload()
         FoodStore.shared.reload()
         StreakStore.shared.reload()
-        // الثيم: لو المستخدم مغيّر ثيمه على هذا الجهاز نحتفظ فيه — تسجيل الدخول ما يغيّر ثيمك.
-        // نرجّع ثيم النسخة فقط لو الجهاز لسا على النيون الافتراضي (يعني جوال جديد / تهيئة نظيفة).
-        if localTheme != .neon {
+        // الثيم:
+        let backupThemeRaw = SharedStore.defaults.string(forKey: "appTheme")
+        if !Onboarding.accepted {
+            // أثناء التهيئة: نأجّل الثيم لين تخلص. الصفحات تبقى نيون، والثيم الجديد (والتنبيه)
+            // يجي أول ما يدخل التطبيق (OnboardingView.finish). نخلي الظاهر نيون الآن.
+            if let raw = backupThemeRaw, raw != AppTheme.neon.rawValue {
+                SharedStore.defaults.set(raw, forKey: "pendingTheme")
+            }
             SharedStore.defaults.set(localTheme.rawValue, forKey: "appTheme")
-        } else if let raw = SharedStore.defaults.string(forKey: "appTheme"), let t = AppTheme(rawValue: raw) {
-            // بدون تبديل الأيقونة: ما نبي تنبيه «غيّرت الأيقونة» يطلع أثناء التهيئة
+        } else if localTheme != .neon {
+            // داخل التطبيق ومغيّر ثيمك: نحتفظ فيه — الاسترجاع ما يغيّر ثيمك.
+            SharedStore.defaults.set(localTheme.rawValue, forKey: "appTheme")
+        } else if let raw = backupThemeRaw, let t = AppTheme(rawValue: raw) {
             ThemeStore.shared.set(t, animated: false, icon: false)
         }
         // النسخة اللي رجعت هي نفسها اللي في السيرفر
