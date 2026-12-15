@@ -15,6 +15,19 @@ private let dayParser: DateFormatter = {
     return f
 }()
 
+/// تبويب سجل الأبطال: أيام / أسابيع / شهور
+private enum ChampTab: String, CaseIterable, Identifiable {
+    case days, weeks, months
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .days:   return L("الأيام")
+        case .weeks:  return L("الأسابيع")
+        case .months: return L("الشهور")
+        }
+    }
+}
+
 // MARK: - أبطال اللي فات (عام)
 
 struct ChampionsHistory: View {
@@ -37,6 +50,32 @@ struct ChampionsHistory: View {
 
     @State private var data: Payload?
     @State private var failed = false
+    @State private var tab: ChampTab = .days
+
+    private var current: [Champ] {
+        guard let data else { return [] }
+        switch tab {
+        case .days:   return data.days
+        case .weeks:  return data.weeks
+        case .months: return data.months
+        }
+    }
+
+    private func label(_ d: Date) -> String {
+        switch tab {
+        case .days:   return Fmt.weekday(d) + " · " + Fmt.dayMonth(d)
+        case .weeks:  return L("أسبوع %1$@", "\(Fmt.dayMonth(d))")
+        case .months: return Fmt.monthYear(d)
+        }
+    }
+
+    private var emptyHint: String {
+        switch tab {
+        case .days:   return L("أول ما يخلص اليوم، بطله يطلع هنا")
+        case .weeks:  return L("أول ما يخلص الأسبوع، بطله يطلع هنا")
+        case .months: return L("أول ما يخلص الشهر، بطله يطلع هنا")
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -44,15 +83,20 @@ struct ChampionsHistory: View {
                 .font(.system(size: 18, weight: .heavy, design: .rounded))
                 .foregroundStyle(.white)
                 .padding(.top, 8)
-            if let data {
-                if data.days.isEmpty && data.weeks.isEmpty && data.months.isEmpty {
-                    Text(L("أول ما يخلص يوم، بطله يطلع هنا"))
+
+            Picker("", selection: $tab) {
+                ForEach(ChampTab.allCases) { t in Text(t.title).tag(t) }
+            }
+            .pickerStyle(.segmented)
+
+            if data != nil {
+                if current.isEmpty {
+                    Text(emptyHint)
                         .font(.system(size: 13, design: .rounded))
                         .foregroundStyle(Palette.text2)
+                        .padding(.top, 4)
                 } else {
-                    section(L("أبطال الأيام"), data.days) { Fmt.weekday($0) + " · " + Fmt.dayMonth($0) }
-                    section(L("أبطال الأسابيع"), data.weeks) { L("أسبوع %1$@", "\(Fmt.dayMonth($0))") }
-                    section(L("أبطال الشهور"), data.months) { Fmt.monthYear($0) }
+                    section(current)
                 }
             } else if failed {
                 Text(L("ما قدرنا نجيب الأبطال. اسحب لتحت وجرب مرة ثانية."))
@@ -76,49 +120,42 @@ struct ChampionsHistory: View {
     }
 
     @ViewBuilder
-    private func section(_ title: String, _ list: [Champ], label: @escaping (Date) -> String) -> some View {
-        if !list.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(title)
-                    .font(.system(size: 14, weight: .bold, design: .rounded))
-                    .foregroundStyle(Palette.text2)
-                VStack(spacing: 0) {
-                    ForEach(Array(list.enumerated()), id: \.offset) { i, c in
-                        HStack(spacing: 10) {
-                            Image(systemName: "crown.fill")
-                                .font(.system(size: 14, weight: .bold))
-                                .foregroundStyle(Palette.gold)
-                            VStack(alignment: .leading, spacing: 2) {
-                                HStack(spacing: 4) {
-                                    Text(community.isBlocked(c.id) ? L("مستخدم محظور") : c.name)
-                                        .font(.system(size: 15, weight: .bold, design: .rounded))
-                                        .foregroundStyle(friends.isMe(id: c.id) ? Palette.cyan : .white)
-                                        .lineLimit(1)
-                                    if c.plus == true {
-                                        Image(systemName: "crown.fill")
-                                            .font(.system(size: 9))
-                                            .foregroundStyle(Palette.gold.opacity(0.8))
-                                    }
-                                }
-                                Text(label(c.date))
-                                    .font(.system(size: 11, design: .rounded))
-                                    .foregroundStyle(Palette.text3)
+    private func section(_ list: [Champ]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(list.enumerated()), id: \.offset) { i, c in
+                HStack(spacing: 10) {
+                    Image(systemName: "crown.fill")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(Palette.gold)
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 4) {
+                            Text(community.isBlocked(c.id) ? L("مستخدم محظور") : c.name)
+                                .font(.system(size: 15, weight: .bold, design: .rounded))
+                                .foregroundStyle(friends.isMe(id: c.id) ? Palette.cyan : .white)
+                                .lineLimit(1)
+                            if c.plus == true {
+                                Image(systemName: "crown.fill")
+                                    .font(.system(size: 9))
+                                    .foregroundStyle(Palette.gold.opacity(0.8))
                             }
-                            Spacer()
-                            Text(Fmt.num(c.steps))
-                                .font(.system(size: 15, weight: .heavy, design: .rounded))
-                                .foregroundStyle(.white)
                         }
-                        .padding(.vertical, 10)
-                        if i < list.count - 1 {
-                            Divider().overlay(Color.white.opacity(0.08))
-                        }
+                        Text(label(c.date))
+                            .font(.system(size: 11, design: .rounded))
+                            .foregroundStyle(Palette.text3)
                     }
+                    Spacer()
+                    Text(Fmt.num(c.steps))
+                        .font(.system(size: 15, weight: .heavy, design: .rounded))
+                        .foregroundStyle(.white)
                 }
-                .padding(.horizontal, 14)
-                .glassCard(radius: 16)
+                .padding(.vertical, 10)
+                if i < list.count - 1 {
+                    Divider().overlay(Color.white.opacity(0.08))
+                }
             }
         }
+        .padding(.horizontal, 14)
+        .glassCard(radius: 16)
     }
 }
 

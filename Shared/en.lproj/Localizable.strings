@@ -776,6 +776,12 @@
 "أبطال الأيام" = "Daily champions";
 "أبطال الأسابيع" = "Weekly champions";
 "أبطال الشهور" = "Monthly champions";
+"الأيام" = "Days";
+"الأسابيع" = "Weeks";
+"الشهور" = "Months";
+"أول ما يخلص اليوم، بطله يطلع هنا" = "Once today ends, its champion shows up here";
+"أول ما يخلص الأسبوع، بطله يطلع هنا" = "Once this week ends, its champion shows up here";
+"أول ما يخلص الشهر، بطله يطلع هنا" = "Once this month ends, its champion shows up here";
 "أسبوع %1$@" = "Week of %1$@";
 "ما قدرنا نجيب الأبطال. اسحب لتحت وجرب مرة ثانية." = "We couldn't load the champions. Pull down to try again.";
 "أبطال تحديات القروب" = "Group challenge winners";
