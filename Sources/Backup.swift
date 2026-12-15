@@ -111,6 +111,7 @@ enum AccountBackup {
         WaterStore.shared.reload()
         FoodStore.shared.reload()
         StreakStore.shared.reload()
+        StreakStore.honorRestoredStreak(d.integer(forKey: "streakCurrent"))
         // الثيم:
         let backupThemeRaw = SharedStore.defaults.string(forKey: "appTheme")
         if !Onboarding.accepted {

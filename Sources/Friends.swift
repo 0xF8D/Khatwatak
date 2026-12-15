@@ -560,7 +560,9 @@ final class FriendStore: ObservableObject {
             "p_emoji": emoji,
             "p_level": h.progress.level.level,
             "p_week_start": Self.weekKey,
-            "p_days": h.week(offset: 0).map { $0.isFuture ? 0 : $0.steps }
+            "p_days": h.week(offset: 0).map {
+                ($0.isFuture || AppCalendar.local.startOfDay(for: $0.date) < StreakStore.installDay) ? 0 : $0.steps
+            }
         ]
         params["p_version"] = UpdateChecker.shared.current
         // بس الاشتراك الحقيقي أو هدية الأدمن — التجربة المجانية ما ترفع علم plus
@@ -592,10 +594,15 @@ final class FriendStore: ObservableObject {
         let keep: Set<String> = Set((0...(full ? 35 : 1)).compactMap { i in
             cal.date(byAdding: .day, value: -i, to: today).map { Self.key(for: $0) }
         })
+        let floor = StreakStore.installDay
         return keep.compactMap { k -> [String: Any]? in
+            guard let d = Self.dayKey(k) else { return nil }
+            // قبل يوم تحميل البرنامج: صفر — ما يطلع في أبطال الأيام ويمسح أي أرقام قديمة في السيرفر
+            if cal.startOfDay(for: d) < floor {
+                return ["d": k, "s": 0, "f": 0, "m": 0, "g": false]
+            }
             if let v = map[k] { return v }
             // يوم ما بنيناه للحين: خطوات بس
-            guard let d = Self.dayKey(k) else { return nil }
             let st = h.steps[d] ?? 0
             return ["d": k, "s": st, "f": 0, "m": Int(Double(st) * 0.75), "g": st >= goal]
         }
@@ -608,10 +615,15 @@ final class FriendStore: ObservableObject {
         let cal = AppCalendar.local
         let today = h.today
         var out: [String: [String: Any]] = [:]
+        let floor = StreakStore.installDay
         for i in 1...35 {
             guard let d = cal.date(byAdding: .day, value: -i, to: today) else { continue }
-            let st = await MainActor.run { h.steps[d] ?? 0 }
             let k = Self.key(for: d)
+            if cal.startOfDay(for: d) < floor {
+                out[k] = ["d": k, "s": 0, "f": 0, "m": 0, "g": false]
+                continue
+            }
+            let st = await MainActor.run { h.steps[d] ?? 0 }
             if st == 0 {
                 out[k] = ["d": k, "s": 0, "f": 0, "m": 0, "g": false]
                 continue

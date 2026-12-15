@@ -38,6 +38,7 @@ final class StreakStore: ObservableObject {
         frozen = Set(d.stringArray(forKey: "streakFrozen") ?? [])
         lastSent = d.object(forKey: "streakSent") as? Int ?? -1
         current = d.integer(forKey: "streakCurrent")
+        Self.ensureInstallDay(current: current)
     }
 
     /// بعد استرجاع النسخة الاحتياطية (السلسلة تنحسب من جديد مع أرقام الصحة)
@@ -60,10 +61,41 @@ final class StreakStore: ObservableObject {
 
     static func key(_ date: Date) -> String { keyFormatter.string(from: date) }
 
+    /// يوم تحميل البرنامج: أرضية الستريك والرفع للصدارة.
+    /// الستريك ما ينحسب لأيام قبله، وأيام قبله ترفع صفر (ما تطلع في أبطال الأيام).
+    static var installDay: Date {
+        let cal = AppCalendar.local
+        if let s = UserDefaults.standard.string(forKey: "installDay"),
+           let dt = keyFormatter.date(from: s) { return cal.startOfDay(for: dt) }
+        return cal.startOfDay(for: Date())
+    }
+
+    /// يثبّت يوم التحميل أول تشغيل. المستخدم القديم (خلّص التهيئة) ما تنكسر سلسلته الحالية.
+    static func ensureInstallDay(current: Int) {
+        let ud = UserDefaults.standard
+        guard ud.object(forKey: "installDay") == nil else { return }
+        let cal = AppCalendar.local
+        let today = cal.startOfDay(for: Date())
+        let floor = Onboarding.accepted
+            ? (cal.date(byAdding: .day, value: -(max(current, 0) + 1), to: today) ?? today)
+            : today
+        ud.set(key(floor), forKey: "installDay")
+    }
+
+    /// بعد استرجاع سلسلة من النسخة الاحتياطية: نرجّع يوم التحميل بقدرها عشان تُحتسب (ما تنكسر).
+    static func honorRestoredStreak(_ n: Int) {
+        guard n > 0 else { return }
+        let cal = AppCalendar.local
+        let today = cal.startOfDay(for: Date())
+        guard let back = cal.date(byAdding: .day, value: -(n + 1), to: today) else { return }
+        if back < installDay { UserDefaults.standard.set(key(back), forKey: "installDay") }
+    }
+
     /// يحسب السلسلة. يستدعى بعد ما ينقرا سجل الصحة كامل (عشان ما نصرف تجميد على أرقام ناقصة)
     func update(steps: [Date: Int], goal: Int, today: Date) {
         let cal = AppCalendar.local
         guard let yesterday = cal.date(byAdding: .day, value: -1, to: today) else { return }
+        let floor = Self.installDay   // أرضية يوم التحميل: ما نعدّ ولا نصرف تجميد قبلها
 
         grantFridays(today: today)
 
@@ -74,6 +106,7 @@ final class StreakStore: ObservableObject {
            let done = Self.keyFormatter.date(from: doneKey).map({ cal.startOfDay(for: $0) }),
            done < yesterday {
             var day = cal.date(byAdding: .day, value: 1, to: done) ?? yesterday
+            if day < floor { day = floor }   // ما نصرف تجميد على أيام قبل التحميل
             var guardCount = 0
             while day <= yesterday && guardCount < 60 {
                 guardCount += 1
@@ -81,6 +114,7 @@ final class StreakStore: ObservableObject {
                 let reached = (steps[day] ?? 0) >= Self.target
                 if !reached && !frozenSet.contains(k) && left > 0,
                    let prev = cal.date(byAdding: .day, value: -1, to: day),
+                   prev >= floor,
                    counts(prev, steps: steps, goal: goal, frozen: frozenSet) {
                     frozenSet.insert(k)
                     left -= 1
@@ -101,10 +135,10 @@ final class StreakStore: ObservableObject {
         }
         if left != freezes { setFreezes(left) }
 
-        // العد من أمس لورا
+        // العد من أمس لورا — نوقف عند يوم التحميل (الستريك خاص بالبرنامج، ما يحسب التاريخ القديم)
         var n = 0
         var day = yesterday
-        while n < 5000 && counts(day, steps: steps, goal: goal, frozen: frozen) {
+        while n < 5000 && day >= floor && counts(day, steps: steps, goal: goal, frozen: frozen) {
             n += 1
             guard let prev = cal.date(byAdding: .day, value: -1, to: day) else { break }
             day = prev
