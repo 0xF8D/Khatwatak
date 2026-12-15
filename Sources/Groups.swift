@@ -245,6 +245,7 @@ struct FriendsView: View {
             // فتحت رابط دعوة ولسى ما كتبت اسمك
             if !friends.hasName { codeInput = friends.pendingCode }
         }
+        .liveBoardRefresh()
     }
 
     @ViewBuilder

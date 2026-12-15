@@ -358,6 +358,41 @@ struct ReportBlockBar: View {
     }
 }
 
+// MARK: - تحديث حي للصدارة والقروب (صامت، وأنت فاتح الشاشة فقط)
+
+/// كل ١٥ ثانية وأنت فاتح الشاشة: نزامن ونحدّث الصدارة والقروب بصمت (بدون سحب ولا نصوص).
+/// الأرقام تتغيّر لحالها قدامك. يوقف أول ما تطلع من الشاشة أو يروح التطبيق بالخلفية.
+private struct LiveBoardRefresh: ViewModifier {
+    @Environment(\.scenePhase) private var phase
+    @State private var timer: Timer?
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { start() }
+            .onDisappear { stop() }
+            .onChange(of: phase) { p in p == .active ? start() : stop() }
+    }
+
+    private func start() {
+        guard timer == nil, phase == .active else { return }
+        timer = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { _ in
+            Task {
+                await FriendStore.shared.sync()                       // يحدّث القروبات
+                await MainActor.run { CommunityStore.shared.reloadTick += 1 }  // يحدّث الصدارة العامة
+            }
+        }
+    }
+
+    private func stop() {
+        timer?.invalidate()
+        timer = nil
+    }
+}
+
+extension View {
+    func liveBoardRefresh() -> some View { modifier(LiveBoardRefresh()) }
+}
+
 // MARK: - صفحة الصدارة (تبويب لحالها)
 
 struct LeaderboardTab: View {
@@ -400,6 +435,7 @@ struct LeaderboardTab: View {
                 await MainActor.run { community.reloadTick += 1 }
             }
         }
+        .liveBoardRefresh()
     }
 
     private var consentCard: some View {
