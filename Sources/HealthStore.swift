@@ -96,6 +96,8 @@ final class HealthStore: ObservableObject {
     private let stepType = HKQuantityType(.stepCount)
     private let livePedometer = CMPedometer()
     private let historyPedometer = CMPedometer()
+    /// سؤال إذن الحركة ما يطلع إلا من صفحة اللياقة في التهيئة. غير كذا ما نشغّل العدّاد لو الإذن ما تحدّد.
+    private var motionPromptAllowed = false
 
     private var hkSteps: [Date: Int] = [:]
     private var pedSteps: [Date: Int] = [:]
@@ -197,6 +199,7 @@ final class HealthStore: ObservableObject {
     func requestMotionForOnboarding(_ done: @escaping () -> Void) {
         guard CMPedometer.isStepCountingAvailable() else { done(); return }
         let status = CMPedometer.authorizationStatus()
+        motionPromptAllowed = true   // الآن فقط مسموح يطلع سؤال الحركة
         startPedometer()          // يشغّل العدّاد المباشر = يطلع سؤال الحركة (لو ما سبق)
         loadPedometerHistory()
         // سبق وأجاب (مسموح/مرفوض) → ما فيه سؤال، نكمّل بسرعة
@@ -544,6 +547,8 @@ final class HealthStore: ObservableObject {
 
     private func startPedometer() {
         guard CMPedometer.isStepCountingAvailable() else { return }
+        // ما نشغّل العدّاد المباشر لو الإذن ما تحدّد إلا من صفحة اللياقة (عشان ما يطلع السؤال فجأة)
+        guard CMPedometer.authorizationStatus() != .notDetermined || motionPromptAllowed else { return }
         let day = today
         livePedometer.stopUpdates()
         liveDay = day
@@ -572,6 +577,8 @@ final class HealthStore: ObservableObject {
     /// الجوال يحفظ آخر ٧ أيام، نستخدمها لو الصحة متأخرة أو مقفلة
     private func loadPedometerHistory() {
         guard CMPedometer.isStepCountingAvailable() else { return }
+        // نفس الحماية: ما نستعلم من العدّاد لو الإذن ما تحدّد إلا من صفحة اللياقة
+        guard CMPedometer.authorizationStatus() != .notDetermined || motionPromptAllowed else { return }
         let cal = AppCalendar.local
         let t = today
         for i in 1...6 {

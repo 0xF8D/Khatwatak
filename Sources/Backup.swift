@@ -116,7 +116,8 @@ enum AccountBackup {
         if localTheme != .neon {
             SharedStore.defaults.set(localTheme.rawValue, forKey: "appTheme")
         } else if let raw = SharedStore.defaults.string(forKey: "appTheme"), let t = AppTheme(rawValue: raw) {
-            ThemeStore.shared.set(t, animated: false)
+            // بدون تبديل الأيقونة: ما نبي تنبيه «غيّرت الأيقونة» يطلع أثناء التهيئة
+            ThemeStore.shared.set(t, animated: false, icon: false)
         }
         // النسخة اللي رجعت هي نفسها اللي في السيرفر
         d.set(Date().timeIntervalSince1970, forKey: "backupAt")

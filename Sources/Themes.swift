@@ -19,7 +19,9 @@ final class ThemeStore: ObservableObject {
         applyUIKit()
     }
 
-    func set(_ t: AppTheme, animated: Bool = true) {
+    /// icon: نبدّل أيقونة التطبيق (يطلع تنبيه النظام). نخليه false للتبديل التلقائي
+    /// (مثلاً استرجاع الحساب) عشان ما يطلع تنبيه «لقد قمت بتغيير الأيقونة» فجأة.
+    func set(_ t: AppTheme, animated: Bool = true, icon: Bool = true) {
         guard Self.allowed(t) else { return }
         AppTheme.active = t
         SharedStore.defaults.set(t.rawValue, forKey: "appTheme")
@@ -33,7 +35,7 @@ final class ThemeStore: ObservableObject {
         }
         WidgetCenter.shared.reloadAllTimelines()
         WatchSync.shared.push()
-        AppIconSwitcher.apply()
+        if icon { AppIconSwitcher.apply() }
     }
 
     func plusChanged() {
