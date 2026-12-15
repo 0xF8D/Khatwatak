@@ -776,6 +776,9 @@
 "أبطال الأيام" = "Daily champions";
 "أبطال الأسابيع" = "Weekly champions";
 "أبطال الشهور" = "Monthly champions";
+"أبطال الأيام اللي فات" = "Past daily champions";
+"أبطال الأسابيع اللي فات" = "Past weekly champions";
+"أبطال الشهور اللي فات" = "Past monthly champions";
 "الأيام" = "Days";
 "الأسابيع" = "Weeks";
 "الشهور" = "Months";

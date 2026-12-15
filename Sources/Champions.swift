@@ -15,19 +15,6 @@ private let dayParser: DateFormatter = {
     return f
 }()
 
-/// تبويب سجل الأبطال: أيام / أسابيع / شهور
-private enum ChampTab: String, CaseIterable, Identifiable {
-    case days, weeks, months
-    var id: String { rawValue }
-    var title: String {
-        switch self {
-        case .days:   return L("الأيام")
-        case .weeks:  return L("الأسابيع")
-        case .months: return L("الشهور")
-        }
-    }
-}
-
 // MARK: - أبطال اللي فات (عام)
 
 struct ChampionsHistory: View {
@@ -48,46 +35,51 @@ struct ChampionsHistory: View {
         let months: [Champ]
     }
 
+    /// نفس فترة الصدارة فوق: اليوم ← أبطال الأيام، الأسبوع ← أبطال الأسابيع، الشهر ← أبطال الشهور
+    var period: BoardPeriod
+
     @State private var data: Payload?
     @State private var failed = false
-    @State private var tab: ChampTab = .days
 
     private var current: [Champ] {
         guard let data else { return [] }
-        switch tab {
-        case .days:   return data.days
-        case .weeks:  return data.weeks
-        case .months: return data.months
+        switch period {
+        case .day:   return data.days
+        case .week:  return data.weeks
+        case .month: return data.months
         }
     }
 
     private func label(_ d: Date) -> String {
-        switch tab {
-        case .days:   return Fmt.weekday(d) + " · " + Fmt.dayMonth(d)
-        case .weeks:  return L("أسبوع %1$@", "\(Fmt.dayMonth(d))")
-        case .months: return Fmt.monthYear(d)
+        switch period {
+        case .day:   return Fmt.weekday(d) + " · " + Fmt.dayMonth(d)
+        case .week:  return L("أسبوع %1$@", "\(Fmt.dayMonth(d))")
+        case .month: return Fmt.monthYear(d)
+        }
+    }
+
+    private var headerTitle: String {
+        switch period {
+        case .day:   return L("أبطال الأيام اللي فات")
+        case .week:  return L("أبطال الأسابيع اللي فات")
+        case .month: return L("أبطال الشهور اللي فات")
         }
     }
 
     private var emptyHint: String {
-        switch tab {
-        case .days:   return L("أول ما يخلص اليوم، بطله يطلع هنا")
-        case .weeks:  return L("أول ما يخلص الأسبوع، بطله يطلع هنا")
-        case .months: return L("أول ما يخلص الشهر، بطله يطلع هنا")
+        switch period {
+        case .day:   return L("أول ما يخلص اليوم، بطله يطلع هنا")
+        case .week:  return L("أول ما يخلص الأسبوع، بطله يطلع هنا")
+        case .month: return L("أول ما يخلص الشهر، بطله يطلع هنا")
         }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(L("أبطال اللي فات"))
+            Text(headerTitle)
                 .font(.system(size: 18, weight: .heavy, design: .rounded))
                 .foregroundStyle(.white)
                 .padding(.top, 8)
-
-            Picker("", selection: $tab) {
-                ForEach(ChampTab.allCases) { t in Text(t.title).tag(t) }
-            }
-            .pickerStyle(.segmented)
 
             if data != nil {
                 if current.isEmpty {

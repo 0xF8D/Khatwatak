@@ -398,8 +398,10 @@ extension View {
 struct LeaderboardTab: View {
     @EnvironmentObject var friends: FriendStore
     @ObservedObject private var community = CommunityStore.shared
-    /// سجل الأبطال (من زر 🏆 في الرئيسية): الصدارة العامة + أبطال الأيام والأسابيع والشهور اللي فاتت
+    /// سجل الأبطال (من زر 🏆 في الرئيسية): الصدارة العامة + أبطال اللي فات بنفس الفترة
     var champions = false
+    /// فترة واحدة تتحكم في الصدارة وأبطال اللي فات معاً (اليوم/الأسبوع/الشهر)
+    @State private var period: BoardPeriod = .day
 
     var body: some View {
         ZStack {
@@ -422,8 +424,8 @@ struct LeaderboardTab: View {
                     } else if !friends.hasName {
                         nameCard
                     } else {
-                        LeaderboardSection()
-                        if champions { ChampionsHistory() }
+                        LeaderboardSection(period: $period)
+                        if champions { ChampionsHistory(period: period) }
                     }
                 }
                 .padding(.horizontal, 18)
@@ -487,7 +489,7 @@ struct LeaderboardSection: View {
     @EnvironmentObject var friends: FriendStore
     @ObservedObject private var community = CommunityStore.shared
     @ObservedObject private var plus = PlusStore.shared
-    @State private var period: BoardPeriod = .day
+    @Binding var period: BoardPeriod
     @State private var loading = false
     @State private var failed = false
     @State private var selected: BoardRow?
