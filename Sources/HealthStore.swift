@@ -116,6 +116,9 @@ final class HealthStore: ObservableObject {
     private var healthReady = false
     private var hkAnswered = false
     private var authFailed = false
+    /// صار فيه مرة قراءة ناجحة من الصحة. أبل ما تشيل إذن القراءة بصمت، فبعدها أي
+    /// قراءة فاضية (جوال مقفول/إقلاع بارد) مؤقتة — ما نشيل الربط ولا نطلع البطاقة.
+    private var healthWasOk = UserDefaults.standard.bool(forKey: "healthWasOk")
     private var observerStarted = false
     private var started = false
     private var lastExtras = Date.distantPast
@@ -330,7 +333,7 @@ final class HealthStore: ObservableObject {
             new = .blocked
         } else if !hkAnswered {
             new = .checking
-        } else if hkSteps.isEmpty && (pedSteps.values.contains { $0 > 0 } || liveSteps > 0) {
+        } else if hkSteps.isEmpty && !healthWasOk && (pedSteps.values.contains { $0 > 0 } || liveSteps > 0) {
             new = .noHistory
         } else {
             new = .ok
@@ -426,9 +429,19 @@ final class HealthStore: ObservableObject {
         DispatchQueue.main.async { [weak self] in
             guard let self, gen == self.queryGeneration else { return }
             if let map {
-                self.hkSteps = map
-                self.errorMessage = nil
-                self.queryFailed = false
+                if map.isEmpty && (self.healthWasOk || !self.hkSteps.isEmpty) {
+                    // قراءة ناجحة بس رجعت فاضية بعد ما كان فيه سجل (جوال مقفول/إقلاع بارد):
+                    // نحتفظ بآخر أرقام ونعيد المحاولة، وما نشيل الربط
+                    self.queryFailed = true
+                } else {
+                    self.hkSteps = map
+                    self.errorMessage = nil
+                    self.queryFailed = false
+                    if !map.isEmpty && !self.healthWasOk {
+                        self.healthWasOk = true
+                        UserDefaults.standard.set(true, forKey: "healthWasOk")
+                    }
+                }
             } else {
                 // غالبا الجوال مقفول (الصحة مشفرة). نخلي آخر أرقام صحيحة ونعيد المحاولة لاحقا
                 if let message { self.errorMessage = message }
