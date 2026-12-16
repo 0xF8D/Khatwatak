@@ -1,6 +1,6 @@
 // خطوتك — © 0xF8D
 //
-// «خطوتك بلس»: اشتراك كل ٦ أشهر من الآب ستور (StoreKit)، مع ٣ أيام تجربة مجانية.
+// «خطوتك بلس»: اشتراك من الآب ستور (StoreKit) بخطتين — ٦ أشهر، وسنة (الأوفر) — مع ٣ أيام تجربة مجانية.
 // التجربة تفتح الثيمات والسعرات والأرقام بس. القروبات والهالة والتنبيهات تحتاج دفع فعلي.
 // اللي اشتروا «لمرة وحدة» قبل (لايف تايم) يبقون بلس للأبد. والأدمن يقدر يعطي بلس لأي أحد.
 
@@ -10,14 +10,17 @@ import StoreKit
 final class PlusStore: ObservableObject {
     static let shared = PlusStore()
 
-    /// الاشتراك الحالي: كل ٦ أشهر، مع ٣ أيام تجربة مجانية
+    /// الاشتراكات: ٦ أشهر، وسنة (الأوفر). كلها مع ٣ أيام تجربة مجانية.
     static let subID = "com.f8d.steps.plus.6m"
+    static let yearID = "com.f8d.steps.plus.1y"
+    static let subIDs: Set<String> = [subID, yearID]
     /// منتجات اللايف تايم القديمة — ما تنباع بعد، بس نعترف فيها عشان اللي اشترى قبل يبقى بلس للأبد
     static let regularID = "com.f8d.steps.plus"
     static let offerID = "com.f8d.steps.plus.offer"
     static let legacyIDs: Set<String> = [regularID, offerID]
-    static let ids: Set<String> = [subID, regularID, offerID]
-    static let fallbackPrice = L("٢٩٫٩٩ ر.س")
+    static let ids: Set<String> = [subID, yearID, regularID, offerID]
+    static let fallbackPrice6m = L("١٩٫٩٩ ر.س")
+    static let fallbackPriceYear = L("٢٩٫٩٩ ر.س")
     static let maxGroups = 3
     static let maxMembers = 50
 
@@ -72,16 +75,23 @@ final class PlusStore: ObservableObject {
         }
     }
 
-    /// منتج الاشتراك اللي يطلع للناس
-    var product: Product? { products[Self.subID] }
+    var yearly: Product? { products[Self.yearID] }
+    var sixMonth: Product? { products[Self.subID] }
 
-    var priceText: String { product?.displayPrice ?? Self.fallbackPrice }
+    /// سعر خطة معيّنة
+    func priceText(_ id: String) -> String {
+        if let p = products[id] { return p.displayPrice }
+        return id == Self.yearID ? Self.fallbackPriceYear : Self.fallbackPrice6m
+    }
+    /// السعر الرئيسي (السنوي) — للواجهات العامة والـonboarding
+    var priceText: String { priceText(Self.yearID) }
 
     func loadProducts() async {
         guard let list = try? await Product.products(for: Array(Self.ids)) else { return }
         let map = Dictionary(uniqueKeysWithValues: list.map { ($0.id, $0) })
         var elig = true
-        if let sub = map[Self.subID]?.subscription {
+        // الأهلية للتجربة على مستوى المجموعة كلها — نكتفي بفحص خطة وحدة
+        if let sub = (map[Self.yearID] ?? map[Self.subID])?.subscription {
             elig = await sub.isEligibleForIntroOffer
         }
         await MainActor.run {
@@ -140,10 +150,11 @@ final class PlusStore: ObservableObject {
         }
     }
 
-    func buy() async {
+    /// يشتري خطة معيّنة
+    func buy(_ id: String) async {
         await MainActor.run { self.busy = true; self.message = nil }
         if products.isEmpty { await loadProducts() }
-        guard let p = product else {
+        guard let p = products[id] ?? yearly ?? sixMonth else {
             await MainActor.run {
                 self.busy = false
                 self.message = Distribution.isAppStore ? L("الاشتراك مو متاح الحين، جرب بعد شوي") : L("الاشتراك متاح في نسخة الآب ستور")
@@ -220,6 +231,7 @@ struct PlusView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var glow = false
     @State private var showManage = false
+    @State private var plan = PlusStore.yearID
 
     var body: some View {
         ZStack {
@@ -351,7 +363,7 @@ struct PlusView: View {
             Label(L("تجربتك المجانية شغّالة ✓"), systemImage: "gift.fill")
                 .font(.system(size: 15, weight: .heavy, design: .rounded))
                 .foregroundStyle(Palette.gold)
-            Text(L("بعد نهاية التجربة يبدأ الاشتراك تلقائياً %1$@ كل ٦ أشهر. تقدر تلغي أي وقت من الإعدادات.", plus.priceText))
+            Text(L("يبدأ الاشتراك تلقائياً بعد التجربة حسب خطتك. تقدر تلغي أي وقت من الإعدادات."))
                 .font(.system(size: 12, weight: .medium, design: .rounded))
                 .foregroundStyle(Palette.text3)
                 .multilineTextAlignment(.center)
@@ -364,58 +376,33 @@ struct PlusView: View {
         .padding(.top, 22)
     }
 
-    // غير مشترك — العرض
+    // غير مشترك — خطتين
     private var offerBlock: some View {
-        VStack(spacing: 0) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(plus.priceText)
-                            .font(.system(size: 24, weight: .heavy, design: .rounded))
-                            .foregroundStyle(Palette.gold)
-                        Text(L("/ ٦ أشهر"))
-                            .font(.system(size: 14, weight: .semibold, design: .rounded))
-                            .foregroundStyle(Palette.text2)
-                    }
-                    Text(plus.trialEligible ? L("٣ أيام مجاناً، وبعدها يتجدد تلقائياً") : L("يتجدد تلقائياً كل ٦ أشهر"))
-                        .font(.system(size: 12, weight: .semibold, design: .rounded))
-                        .foregroundStyle(Palette.text2)
-                }
-                Spacer()
-                if plus.trialEligible {
-                    Text(L("٣ أيام مجاناً"))
-                        .font(.system(size: 11, weight: .heavy, design: .rounded))
-                        .foregroundStyle(Color(hex: 0x3A2600))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(Palette.gold, in: Capsule())
-                }
-            }
-            .padding(16)
-            .background(Palette.gold.opacity(0.08), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Palette.gold, lineWidth: 1.5))
-            .padding(.top, 14)
+        VStack(spacing: 10) {
+            planCard(id: PlusStore.yearID, title: L("سنة كاملة"), per: L("كل سنة"), best: true)
+            planCard(id: PlusStore.subID, title: L("٦ أشهر"), per: L("كل ٦ أشهر"), best: false)
 
             Button {
-                Task { await plus.buy() }
+                Task { await plus.buy(plan) }
             } label: {
                 if plus.busy {
                     ProgressView().tint(Color(hex: 0x3A2600))
                 } else {
-                    Label(plus.trialEligible ? L("ابدأ ٣ أيام مجاناً") : L("اشترك · %1$@", plus.priceText), systemImage: "crown.fill")
+                    Label(plus.trialEligible ? L("ابدأ ٣ أيام مجاناً") : L("اشترك · %1$@", plus.priceText(plan)), systemImage: "crown.fill")
                 }
             }
             .buttonStyle(NeonButtonStyle(colors: [Palette.goldLight, Palette.goldDeep]))
             .disabled(plus.busy)
-            .padding(.top, 14)
+            .padding(.top, 4)
 
-            Text(L("الاشتراك يتجدد تلقائياً (%1$@ كل ٦ أشهر) ما لم تلغِه قبل ٢٤ ساعة من نهاية الفترة. الدفع يُخصم من حساب آبل، وتقدر تدير الاشتراك أو تلغيه من إعدادات آبل.", plus.priceText))
+            Text(L("الاشتراك يتجدد تلقائياً (%1$@) ما لم تلغِه قبل ٢٤ ساعة من نهاية الفترة. الدفع يُخصم من حساب آبل، وتقدر تدير الاشتراك أو تلغيه من إعدادات آبل.",
+                   "\(plus.priceText(plan)) \(plan == PlusStore.yearID ? L("كل سنة") : L("كل ٦ أشهر"))"))
                 .font(.system(size: 11, weight: .medium, design: .rounded))
                 .foregroundStyle(Palette.text3)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 6)
-                .padding(.top, 10)
+                .padding(.top, 6)
 
             Button(L("استعادة المشتريات")) {
                 Task { await plus.restore() }
@@ -423,8 +410,51 @@ struct PlusView: View {
             .font(.system(size: 13, weight: .semibold, design: .rounded))
             .foregroundStyle(Palette.text2)
             .disabled(plus.busy)
-            .padding(.top, 12)
+            .padding(.top, 6)
         }
+        .padding(.top, 16)
+    }
+
+    private func planCard(id: String, title: String, per: String, best: Bool) -> some View {
+        let selected = plan == id
+        return Button {
+            Haptics.tap()
+            plan = id
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: selected ? "largecircle.fill.circle" : "circle")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(selected ? Palette.gold : Palette.text3)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text(title)
+                            .font(.system(size: 16, weight: .heavy, design: .rounded))
+                            .foregroundStyle(.white)
+                        if best {
+                            Text(L("الأوفر"))
+                                .font(.system(size: 10, weight: .heavy, design: .rounded))
+                                .foregroundStyle(Color(hex: 0x3A2600))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(Palette.gold, in: Capsule())
+                        }
+                    }
+                    Text(plus.trialEligible ? L("٣ أيام مجاناً، ثم %1$@", per) : per)
+                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .foregroundStyle(Palette.text2)
+                }
+                Spacer()
+                Text(plus.priceText(id))
+                    .font(.system(size: 18, weight: .heavy, design: .rounded))
+                    .foregroundStyle(Palette.gold)
+            }
+            .padding(16)
+            .background((selected ? Palette.gold.opacity(0.10) : Color.white.opacity(0.04)),
+                        in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(selected ? Palette.gold : Color.white.opacity(0.10), lineWidth: selected ? 1.8 : 1))
+        }
+        .buttonStyle(.plain)
     }
 
     private func feature(_ icon: String, _ title: String, _ sub: String, last: Bool = false) -> some View {

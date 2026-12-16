@@ -545,7 +545,7 @@ struct OnboardingView: View {
                 Button {
                     Haptics.tap()
                     Task {
-                        await plus.buy()
+                        await plus.buy(PlusStore.yearID)
                         if plus.active { finish() }
                     }
                 } label: {
@@ -557,8 +557,8 @@ struct OnboardingView: View {
                 .padding(.horizontal, 24)
 
                 Text(plus.trialEligible
-                     ? L("٣ أيام مجاناً، بعدها %1$@ كل ٦ أشهر، يتجدد تلقائياً. تقدر تلغي أي وقت من الإعدادات.", plus.priceText)
-                     : L("%1$@ كل ٦ أشهر، يتجدد تلقائياً. تقدر تلغي أي وقت من الإعدادات.", plus.priceText))
+                     ? L("٣ أيام مجاناً، بعدها %1$@ كل سنة، يتجدد تلقائياً. تقدر تلغي أي وقت من الإعدادات.", plus.priceText)
+                     : L("%1$@ كل سنة، يتجدد تلقائياً. تقدر تلغي أي وقت من الإعدادات.", plus.priceText))
                     .font(.system(size: 11, weight: .medium, design: .rounded))
                     .foregroundStyle(Palette.text3)
                     .multilineTextAlignment(.center)

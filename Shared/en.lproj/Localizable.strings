@@ -872,3 +872,15 @@
 "٣ أيام مجاناً، بعدها %1$@ كل ٦ أشهر، يتجدد تلقائياً. تقدر تلغي أي وقت من الإعدادات." = "3 days free, then %1$@ every 6 months, auto-renewing. You can cancel anytime in Settings.";
 "%1$@ كل ٦ أشهر، يتجدد تلقائياً. تقدر تلغي أي وقت من الإعدادات." = "%1$@ every 6 months, auto-renewing. You can cancel anytime in Settings.";
 "تجربتك شغّالة ✓ القروبات للمشتركين" = "Your trial is active ✓ Groups are for subscribers";
+
+/* خطتين: ٦ أشهر وسنة */
+"سنة كاملة" = "Full year";
+"٦ أشهر" = "6 months";
+"كل سنة" = "per year";
+"كل ٦ أشهر" = "per 6 months";
+"الأوفر" = "Best value";
+"٣ أيام مجاناً، ثم %1$@" = "3 days free, then %1$@";
+"الاشتراك يتجدد تلقائياً (%1$@) ما لم تلغِه قبل ٢٤ ساعة من نهاية الفترة. الدفع يُخصم من حساب آبل، وتقدر تدير الاشتراك أو تلغيه من إعدادات آبل." = "The subscription renews automatically (%1$@) unless canceled at least 24 hours before the end of the current period. Payment is charged to your Apple account, and you can manage or cancel it anytime in your Apple settings.";
+"يبدأ الاشتراك تلقائياً بعد التجربة حسب خطتك. تقدر تلغي أي وقت من الإعدادات." = "After the trial, the subscription starts automatically based on your plan. You can cancel anytime in Settings.";
+"٣ أيام مجاناً، بعدها %1$@ كل سنة، يتجدد تلقائياً. تقدر تلغي أي وقت من الإعدادات." = "3 days free, then %1$@ per year, auto-renewing. You can cancel anytime in Settings.";
+"%1$@ كل سنة، يتجدد تلقائياً. تقدر تلغي أي وقت من الإعدادات." = "%1$@ per year, auto-renewing. You can cancel anytime in Settings.";

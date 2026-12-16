@@ -48,7 +48,7 @@ declare
   v_new int;
 begin
   perform darbak_check(p_id, p_secret);
-  if p_product not in ('com.f8d.steps.plus', 'com.f8d.steps.plus.offer', 'com.f8d.steps.plus.6m') then return; end if;
+  if p_product not in ('com.f8d.steps.plus', 'com.f8d.steps.plus.offer', 'com.f8d.steps.plus.6m', 'com.f8d.steps.plus.1y') then return; end if;
   insert into darbak_purchases (tx_id, member_id, product, purchased_at, env)
   values (left(p_tx, 64), p_id, p_product, coalesce(to_timestamp(p_date), now()), left(coalesce(p_env, ''), 20))
   on conflict (tx_id) do nothing;
@@ -74,7 +74,9 @@ declare
 begin
   if not (select notify_purchases from darbak_config where id = 1) then return; end if;
   select * into buyer from darbak_profiles where id = p_member;
-  if p_product = 'com.f8d.steps.plus.6m' then
+  if p_product = 'com.f8d.steps.plus.1y' then
+    prod_ar := 'اشتراك سنة'; prod_en := '1-year';
+  elsif p_product = 'com.f8d.steps.plus.6m' then
     prod_ar := 'اشتراك ٦ أشهر'; prod_en := '6-month';
   elsif p_product = 'com.f8d.steps.plus.offer' then
     prod_ar := 'العرض'; prod_en := 'the offer';

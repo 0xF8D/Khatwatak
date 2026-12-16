@@ -11,7 +11,7 @@ import * as x509 from "npm:@peculiar/x509@1.12.3";
 import { compactVerify, importX509 } from "npm:jose@5.9.6";
 
 const BUNDLE = "com.f8d.steps";
-const PRODUCTS = ["com.f8d.steps.plus", "com.f8d.steps.plus.offer", "com.f8d.steps.plus.6m"];
+const PRODUCTS = ["com.f8d.steps.plus", "com.f8d.steps.plus.offer", "com.f8d.steps.plus.6m", "com.f8d.steps.plus.1y"];
 // بصمة شهادة Apple Root CA - G3 (SHA-256)
 const APPLE_ROOT_G3 = "63343abfb89a6a03ebb57e9b3f5fa7be7c4f5c756f3017b3a8c488c3653e9179";
 
