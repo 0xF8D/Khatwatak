@@ -850,3 +850,25 @@
 "نذكّرك بهدفك اليومي، ونقولك لو أحد تعدّاك في القروب أو التحدي. اضغط «الاستمرار» وبعدها «السماح»." = "We'll remind you of your daily goal and tell you if someone passes you in the group or challenge. Tap \"Continue\" then \"Allow\".";
 "نقرأ خطواتك وعمرك وطولك ووزنك من «صحتي» (الجوال والساعة) عشان نحسب لك بدقة.\n\nفعّل كل الموضوعات واختر «كل البيانات المسجلة» عشان يطلع لك سجلك كامل." = "We read your steps, age, height and weight from Health (phone and watch) to calculate accurately.\n\nTurn on all categories and choose \"All recorded data\" so your full history appears.";
 "يجري استيراد البيانات…" = "Importing data…";
+
+/* اشتراك خطوتك بلس — ٦ أشهر */
+"الاشتراك مو متاح الحين، جرب بعد شوي" = "Subscription isn't available right now, try again soon";
+"الاشتراك متاح في نسخة الآب ستور" = "Subscriptions are available in the App Store version";
+"ما قدرنا نتأكد من الاشتراك" = "We couldn't confirm the subscription";
+"الاشتراك ينتظر موافقة" = "Subscription is awaiting approval";
+"ما تم الاشتراك، جرب مرة ثانية" = "Subscription didn't go through, try again";
+"ما لقينا اشتراك أو شراء سابق على حسابك" = "We didn't find a previous subscription or purchase on your account";
+"/ ٦ أشهر" = "/ 6 months";
+"٣ أيام مجاناً، وبعدها يتجدد تلقائياً" = "3 days free, then it renews automatically";
+"يتجدد تلقائياً كل ٦ أشهر" = "Renews automatically every 6 months";
+"٣ أيام مجاناً" = "3 days free";
+"ابدأ ٣ أيام مجاناً" = "Start 3 days free";
+"اشترك · %1$@" = "Subscribe · %1$@";
+"الاشتراك يتجدد تلقائياً (%1$@ كل ٦ أشهر) ما لم تلغِه قبل ٢٤ ساعة من نهاية الفترة. الدفع يُخصم من حساب آبل، وتقدر تدير الاشتراك أو تلغيه من إعدادات آبل." = "The subscription renews automatically (%1$@ every 6 months) unless canceled at least 24 hours before the end of the current period. Payment is charged to your Apple account, and you can manage or cancel it anytime in your Apple settings.";
+"اشتراكك شغّال ✓ شكراً لدعمك 💛" = "Your subscription is active ✓ thanks for your support 💛";
+"إدارة الاشتراك أو إلغاؤه" = "Manage or cancel subscription";
+"تجربتك المجانية شغّالة ✓" = "Your free trial is active ✓";
+"بعد نهاية التجربة يبدأ الاشتراك تلقائياً %1$@ كل ٦ أشهر. تقدر تلغي أي وقت من الإعدادات." = "When the trial ends, the subscription starts automatically at %1$@ every 6 months. You can cancel anytime in Settings.";
+"٣ أيام مجاناً، بعدها %1$@ كل ٦ أشهر، يتجدد تلقائياً. تقدر تلغي أي وقت من الإعدادات." = "3 days free, then %1$@ every 6 months, auto-renewing. You can cancel anytime in Settings.";
+"%1$@ كل ٦ أشهر، يتجدد تلقائياً. تقدر تلغي أي وقت من الإعدادات." = "%1$@ every 6 months, auto-renewing. You can cancel anytime in Settings.";
+"تجربتك شغّالة ✓ القروبات للمشتركين" = "Your trial is active ✓ Groups are for subscribers";

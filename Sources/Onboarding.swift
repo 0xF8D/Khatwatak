@@ -534,34 +534,31 @@ struct OnboardingView: View {
             Spacer()
 
             if plus.active {
-                if plus.trialActive && !plus.purchased && !plus.granted {
-                    Label(L("تجربتك شغّالة — باقي %1$@ يوم", "\(plus.trialDaysLeft)"), systemImage: "gift.fill")
-                        .font(.system(size: 14, weight: .heavy, design: .rounded))
-                        .foregroundStyle(Palette.gold)
-                } else {
-                    Label(L("بلس مفعّل عندك ✓"), systemImage: "checkmark.seal.fill")
-                        .font(.system(size: 14, weight: .bold, design: .rounded))
-                        .foregroundStyle(Palette.green)
-                }
+                Label(plus.inTrial ? L("تجربتك المجانية شغّالة ✓") : L("بلس مفعّل عندك ✓"),
+                      systemImage: plus.inTrial ? "gift.fill" : "checkmark.seal.fill")
+                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                    .foregroundStyle(plus.inTrial ? Palette.gold : Palette.green)
                 Button { finish() } label: { Text(L("يلا نبدأ")) }
                     .buttonStyle(NeonButtonStyle(colors: [Palette.cyan, Palette.blue]))
                     .padding(.horizontal, 24).padding(.top, 8)
-            } else if plus.canStartTrial {
+            } else {
                 Button {
                     Haptics.tap()
                     Task {
-                        await plus.startTrial()
-                        finish()
+                        await plus.buy()
+                        if plus.active { finish() }
                     }
                 } label: {
                     if plus.busy { ProgressView().tint(Color(hex: 0x3A2600)) }
-                    else { Label(L("ابدأ تجربتك المجانية · ٣ أيام"), systemImage: "gift.fill") }
+                    else { Label(plus.trialEligible ? L("ابدأ ٣ أيام مجاناً") : L("اشترك · %1$@", plus.priceText), systemImage: "crown.fill") }
                 }
                 .buttonStyle(NeonButtonStyle(colors: [Palette.goldLight, Palette.goldDeep]))
                 .disabled(plus.busy)
                 .padding(.horizontal, 24)
 
-                Text(L("بدون بطاقة وبدون خصم — تنفتح لك كل مميزات بلس ٣ أيام، وبعدها يرجع المجاني تلقائي."))
+                Text(plus.trialEligible
+                     ? L("٣ أيام مجاناً، بعدها %1$@ كل ٦ أشهر، يتجدد تلقائياً. تقدر تلغي أي وقت من الإعدادات.", plus.priceText)
+                     : L("%1$@ كل ٦ أشهر، يتجدد تلقائياً. تقدر تلغي أي وقت من الإعدادات.", plus.priceText))
                     .font(.system(size: 11, weight: .medium, design: .rounded))
                     .foregroundStyle(Palette.text3)
                     .multilineTextAlignment(.center)
@@ -569,28 +566,11 @@ struct OnboardingView: View {
                     .padding(.horizontal, 30)
                     .padding(.top, 4)
 
-                Button(L("لاحقًا")) { finish() }
-                    .font(.system(size: 14, weight: .semibold, design: .rounded))
-                    .foregroundStyle(Palette.text2)
-                    .disabled(plus.busy)
-                    .padding(.top, 6)
-            } else {
-                Button {
-                    Haptics.tap()
-                    Task { await plus.buy() }
-                } label: {
-                    if plus.busy { ProgressView().tint(Color(hex: 0x3A2600)) }
-                    else { Label(L("اشترك في بلس · %1$@", plus.priceText), systemImage: "crown.fill") }
-                }
-                .buttonStyle(NeonButtonStyle(colors: [Palette.goldLight, Palette.goldDeep]))
-                .disabled(plus.busy)
-                .padding(.horizontal, 24)
-
                 Button(L("أكمل بالمجاني")) { finish() }
                     .font(.system(size: 14, weight: .semibold, design: .rounded))
                     .foregroundStyle(Palette.text2)
                     .disabled(plus.busy)
-                    .padding(.top, 8)
+                    .padding(.top, 6)
             }
 
             if let m = plus.message {

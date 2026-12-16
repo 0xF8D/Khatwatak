@@ -109,7 +109,7 @@ struct SettingsView: View {
                     Text(L("خطوتك بلس"))
                         .font(.system(size: 16, weight: .heavy, design: .rounded))
                         .foregroundStyle(Palette.gold)
-                    Text(plus.active ? L("مفعّل ✓ تقدر تنشئ قروبات وتحديات") : L("أنشئ قروبات وتحديات، وإطار ذهبي"))
+                    Text(plus.paidActive ? L("مفعّل ✓ تقدر تنشئ قروبات وتحديات") : (plus.inTrial ? L("تجربتك شغّالة ✓ القروبات للمشتركين") : L("أنشئ قروبات وتحديات، وإطار ذهبي")))
                         .font(.system(size: 12, design: .rounded))
                         .foregroundStyle(Palette.text2)
                 }

@@ -109,7 +109,7 @@ struct ChallengeCard: View {
             let me = friends.isMe(m)
             return Line(id: m.id, name: me ? friends.trimmedName : m.name,
                         level: me ? health.progress.level.level : m.level,
-                        plus: me ? PlusStore.shared.active : m.isPlus,
+                        plus: me ? PlusStore.shared.paidActive : m.isPlus,
                         total: s?.total ?? 0, reached: s?.reached, isMe: me)
         }
         return list.sorted { a, b in
@@ -648,7 +648,7 @@ struct GroupSettingsSheet: View {
                 HStack(spacing: 10) {
                     MemberAvatar(name: me ? friends.trimmedName : m.name,
                                  level: me ? health.progress.level.level : m.level,
-                                 plus: me ? PlusStore.shared.active : m.isPlus, size: 36)
+                                 plus: me ? PlusStore.shared.paidActive : m.isPlus, size: 36)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(me ? L("%1$@ (أنت)", "\(m.name)") : m.name)
                             .font(.system(size: 14, weight: .bold, design: .rounded))

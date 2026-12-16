@@ -567,7 +567,7 @@ final class FriendStore: ObservableObject {
         params["p_version"] = UpdateChecker.shared.current
         // بس الاشتراك الحقيقي أو هدية الأدمن — التجربة المجانية ما ترفع علم plus
         // في السيرفر (عشان ما تختلط مع المشتركين في لوحة الأدمن)
-        params["p_plus"] = PlusStore.shared.purchased || PlusStore.shared.granted
+        params["p_plus"] = PlusStore.shared.paid || PlusStore.shared.granted
         params["p_daily"] = dailyPayload()
         return (try? JSONSerialization.data(withJSONObject: params)) ?? Data()
     }

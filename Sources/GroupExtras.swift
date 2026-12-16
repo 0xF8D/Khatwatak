@@ -49,7 +49,7 @@ extension FriendStore {
     // MARK: بعد كل تحديث للقروبات
 
     func afterRefresh(_ list: [CloudGroup]) {
-        let plus = PlusStore.shared.active
+        let plus = PlusStore.shared.paidActive
         writeWidget(list, plus: plus)
         notifyRequests(list)
         guard plus else { return }
@@ -176,7 +176,7 @@ extension FriendStore {
     // MARK: خله يمشي
 
     func nudge(_ m: GroupMember, in g: CloudGroup) async {
-        guard PlusStore.shared.active else {
+        guard PlusStore.shared.paidActive else {
             await show(L("«خله يمشي» لمشتركين خطوتك بلس 👑"))
             return
         }

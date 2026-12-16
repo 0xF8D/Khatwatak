@@ -498,7 +498,7 @@ struct FriendsView: View {
     /// إنشاء قروب: صغير ومقفل (للمشترك)
     private var createTeaser: some View {
         Button {
-            sheet = plus.active ? .create : .plus
+            sheet = plus.paidActive ? .create : .plus
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: "crown.fill")
@@ -516,7 +516,7 @@ struct FriendsView: View {
                         .foregroundStyle(Palette.text3)
                 }
                 Spacer()
-                Text(plus.active ? L("أنشئ") : L("بلس 🔒"))
+                Text(plus.paidActive ? L("أنشئ") : L("بلس 🔒"))
                     .font(.system(size: 11, weight: .heavy, design: .rounded))
                     .foregroundStyle(Color(hex: 0x3A2600))
                     .padding(.horizontal, 9)
@@ -682,7 +682,7 @@ struct FriendsView: View {
             return Row(member: m,
                        name: me ? friends.trimmedName : (community.isBlocked(m.id) ? L("مستخدم محظور") : m.name),
                        level: me ? health.progress.level.level : m.level,
-                       plus: me ? plus.active : m.isPlus,
+                       plus: me ? plus.paidActive : m.isPlus,
                        total: t < days.count ? days[t] : 0,
                        days: days,
                        isMe: me,
@@ -1044,7 +1044,7 @@ struct GroupSheet: View {
 
     @ViewBuilder
     private var createTab: some View {
-        if !plus.active {
+        if !plus.paidActive {
             VStack(spacing: 12) {
                 Image(systemName: "crown.fill")
                     .font(.system(size: 34, weight: .bold))
@@ -1214,7 +1214,7 @@ struct MemberWeekView: View {
                                 .buttonStyle(NeonButtonStyle(colors: [Palette.orange, Palette.pink]))
                                 .disabled(nudged)
                             }
-                            Text(PlusStore.shared.active ? L("يوصله تنبيه: «قم امشِ» · مرة كل ٦ ساعات") : L("لمشتركين خطوتك بلس 👑"))
+                            Text(PlusStore.shared.paidActive ? L("يوصله تنبيه: «قم امشِ» · مرة كل ٦ ساعات") : L("لمشتركين خطوتك بلس 👑"))
                                 .font(.system(size: 11, design: .rounded))
                                 .foregroundStyle(Palette.text3)
                         }

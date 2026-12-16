@@ -1,8 +1,8 @@
 // خطوتك — © 0xF8D
 //
-// «خطوتك بلس»: ينشئ لين ٣ قروبات (كل قروب لين ٥٠ شخص)، ويسوي تحديات، ويطلع حوله إطار ذهبي.
-// شراء مرة وحدة من الآب ستور (StoreKit). فيه منتجين: السعر العادي، وسعر العرض اللي يشغله الأدمن.
-// والأدمن يقدر يعطي بلس مجاني لأي أحد (للتجربة) من لوحة الأدمن.
+// «خطوتك بلس»: اشتراك كل ٦ أشهر من الآب ستور (StoreKit)، مع ٣ أيام تجربة مجانية.
+// التجربة تفتح الثيمات والسعرات والأرقام بس. القروبات والهالة والتنبيهات تحتاج دفع فعلي.
+// اللي اشتروا «لمرة وحدة» قبل (لايف تايم) يبقون بلس للأبد. والأدمن يقدر يعطي بلس لأي أحد.
 
 import SwiftUI
 import StoreKit
@@ -10,38 +10,37 @@ import StoreKit
 final class PlusStore: ObservableObject {
     static let shared = PlusStore()
 
+    /// الاشتراك الحالي: كل ٦ أشهر، مع ٣ أيام تجربة مجانية
+    static let subID = "com.f8d.steps.plus.6m"
+    /// منتجات اللايف تايم القديمة — ما تنباع بعد، بس نعترف فيها عشان اللي اشترى قبل يبقى بلس للأبد
     static let regularID = "com.f8d.steps.plus"
     static let offerID = "com.f8d.steps.plus.offer"
-    static let ids: Set<String> = [regularID, offerID]
+    static let legacyIDs: Set<String> = [regularID, offerID]
+    static let ids: Set<String> = [subID, regularID, offerID]
     static let fallbackPrice = L("٢٩٫٩٩ ر.س")
     static let maxGroups = 3
     static let maxMembers = 50
 
-    /// اشتراه من الآب ستور
-    @Published private(set) var purchased: Bool
+    /// عنده اشتراك/شراء شغّال (يشمل أيام التجربة المجانية)
+    @Published private(set) var entitled: Bool
+    /// دفع فعلي (لايف تايم، أو اشتراك عدّى التجربة) — هذا اللي يفتح القروبات
+    @Published private(set) var paid: Bool
+    /// شراء لمرة وحدة قديم (لايف تايم)
+    @Published private(set) var lifetime: Bool
     /// الأدمن عطاه بلس
     @Published private(set) var granted: Bool
-    /// تاريخ انتهاء التجربة المجانية (٣ أيام) — nil يعني ما جرّب
-    @Published private(set) var trialUntil: Date?
+    /// يستاهل عرض التجربة المجانية (ما استخدمها قبل)
+    @Published private(set) var trialEligible = true
     @Published private(set) var products: [String: Product] = [:]
     @Published private(set) var busy = false
     @Published var message: String?
 
-    /// التجربة المجانية شغّالة الحين؟
-    var trialActive: Bool {
-        guard let trialUntil else { return false }
-        return trialUntil > Date()
-    }
-    /// كم يوم باقي في التجربة (١ لين ٣)
-    var trialDaysLeft: Int {
-        guard let trialUntil, trialActive else { return 0 }
-        let secs = trialUntil.timeIntervalSinceNow
-        return max(1, Int((secs / 86400).rounded(.up)))
-    }
-    /// يقدر يبدأ تجربة؟ (ما اشترى، ما عطوه، وما جرّب من قبل)
-    var canStartTrial: Bool { !purchased && !granted && trialUntil == nil }
-
-    var active: Bool { (purchased || granted || trialActive) && !previewFree }
+    /// الثيمات والسعرات والأرقام: تنفتح بالتجربة أو بالدفع أو من الأدمن
+    var active: Bool { (entitled || granted) && !previewFree }
+    /// القروبات والهالة والتنبيهات: تحتاج دفع فعلي (مو تجربة)
+    var paidActive: Bool { (paid || granted) && !previewFree }
+    /// حالياً في التجربة المجانية (مفتوح بس ما دفع)
+    var inTrial: Bool { entitled && !paid && !granted && !previewFree }
 
     /// للأدمن: يشوف التطبيق كأنه غير مشترك (للتجربة)
     @Published var previewFree: Bool = UserDefaults.standard.bool(forKey: "plusPreviewFree") {
@@ -55,10 +54,10 @@ final class PlusStore: ObservableObject {
     private var updates: Task<Void, Never>?
 
     init() {
-        purchased = d.bool(forKey: "plusPurchased")
+        entitled = d.bool(forKey: "plusEntitled")
+        paid = d.bool(forKey: "plusPaid")
+        lifetime = d.bool(forKey: "plusLifetime")
         granted = d.bool(forKey: "plusGranted")
-        let t = d.double(forKey: "plusTrialUntil")
-        trialUntil = t > 0 ? Date(timeIntervalSince1970: t) : nil
         updates = Task.detached { [weak self] in
             for await result in Transaction.updates {
                 if case .verified(let t) = result {
@@ -73,36 +72,52 @@ final class PlusStore: ObservableObject {
         }
     }
 
-    /// المنتج اللي يطلع للناس الحين (العرض لو الأدمن مشغله)
-    var product: Product? {
-        if RemoteConfig.shared.plusOffer, let p = products[Self.offerID] { return p }
-        return products[Self.regularID] ?? products[Self.offerID]
-    }
+    /// منتج الاشتراك اللي يطلع للناس
+    var product: Product? { products[Self.subID] }
 
     var priceText: String { product?.displayPrice ?? Self.fallbackPrice }
-
-    /// السعر العادي (يطلع مشطوب وقت العرض)
-    var regularPriceText: String? {
-        guard RemoteConfig.shared.plusOffer, products[Self.offerID] != nil else { return nil }
-        return products[Self.regularID]?.displayPrice
-    }
 
     func loadProducts() async {
         guard let list = try? await Product.products(for: Array(Self.ids)) else { return }
         let map = Dictionary(uniqueKeysWithValues: list.map { ($0.id, $0) })
-        await MainActor.run { self.products = map }
+        var elig = true
+        if let sub = map[Self.subID]?.subscription {
+            elig = await sub.isEligibleForIntroOffer
+        }
+        await MainActor.run {
+            self.products = map
+            self.trialEligible = elig
+        }
     }
 
     func refreshEntitlements() async {
-        var has = false
+        var ent = false
+        var pd = false
+        var life = false
         for await result in Transaction.currentEntitlements {
-            if case .verified(let t) = result, Self.ids.contains(t.productID), t.revocationDate == nil {
-                has = true
+            guard case .verified(let t) = result, Self.ids.contains(t.productID), t.revocationDate == nil else { continue }
+            ent = true
+            let isLegacy = Self.legacyIDs.contains(t.productID)
+            if isLegacy { life = true }
+            // اللايف تايم دائماً مدفوع. الاشتراك مدفوع إلا إذا كان الحين في فترة التجربة المجانية.
+            let isPaid = isLegacy || !Self.isIntroTrial(t)
+            if isPaid {
+                pd = true
                 Self.log(t)
                 PlusVerifier.send(jws: result.jwsRepresentation, tx: String(t.originalID))
             }
         }
-        await MainActor.run { self.setPurchased(has) }
+        let (e, p, l) = (ent, pd, life)
+        await MainActor.run { self.setState(entitled: e, paid: p, lifetime: l) }
+    }
+
+    /// المعاملة الحين في فترة التجربة المجانية (عرض تعريفي)؟
+    static func isIntroTrial(_ t: StoreKit.Transaction) -> Bool {
+        if #available(iOS 17.2, *) {
+            return t.offer?.type == .introductory
+        } else {
+            return t.offerType == .introductory
+        }
     }
 
     /// نسجل الشراء في السيرفر مرة وحدة (عشان «أرباحي» في لوحة الأدمن)
@@ -131,7 +146,7 @@ final class PlusStore: ObservableObject {
         guard let p = product else {
             await MainActor.run {
                 self.busy = false
-                self.message = Distribution.isAppStore ? L("الشراء مو متاح الحين، جرب بعد شوي") : L("الشراء متاح في نسخة الآب ستور")
+                self.message = Distribution.isAppStore ? L("الاشتراك مو متاح الحين، جرب بعد شوي") : L("الاشتراك متاح في نسخة الآب ستور")
             }
             return
         }
@@ -141,24 +156,20 @@ final class PlusStore: ObservableObject {
             case .success(let v):
                 if case .verified(let t) = v {
                     await t.finish()
-                    Self.log(t)
-                    PlusVerifier.send(jws: v.jwsRepresentation, tx: String(t.originalID))
-                    await MainActor.run {
-                        self.setPurchased(true)
-                        Haptics.success()
-                    }
+                    await refreshEntitlements()
+                    await MainActor.run { Haptics.success() }
                 } else {
-                    await MainActor.run { self.message = L("ما قدرنا نتأكد من الشراء") }
+                    await MainActor.run { self.message = L("ما قدرنا نتأكد من الاشتراك") }
                 }
             case .pending:
-                await MainActor.run { self.message = L("الشراء ينتظر موافقة") }
+                await MainActor.run { self.message = L("الاشتراك ينتظر موافقة") }
             case .userCancelled:
                 break
             @unknown default:
                 break
             }
         } catch {
-            await MainActor.run { self.message = L("ما تم الشراء، جرب مرة ثانية") }
+            await MainActor.run { self.message = L("ما تم الاشتراك، جرب مرة ثانية") }
         }
         await MainActor.run { self.busy = false }
     }
@@ -169,58 +180,31 @@ final class PlusStore: ObservableObject {
         await refreshEntitlements()
         await MainActor.run {
             self.busy = false
-            self.message = self.purchased ? L("رجع لك بلس ✓") : L("ما لقينا شراء سابق على حسابك")
+            self.message = self.entitled ? L("رجع لك بلس ✓") : L("ما لقينا اشتراك أو شراء سابق على حسابك")
         }
-    }
-
-    /// يبدأ التجربة المجانية ٣ أيام (مرة وحدة بس، السيرفر يتذكر)
-    func startTrial() async {
-        await MainActor.run { self.busy = true; self.message = nil }
-        guard Cloud.isConfigured else {
-            await MainActor.run { self.busy = false; self.message = L("جرّب بعد شوي") }
-            return
-        }
-        let f = FriendStore.shared
-        do {
-            let data = try await Cloud.call("darbak_start_trial", f.auth())
-            // الدالة ترجّع epoch وقت البداية (رقم مفرد)
-            let start = (try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)) as? Double
-            let startDate = (start ?? 0) > 0 ? Date(timeIntervalSince1970: start!) : Date()
-            await MainActor.run {
-                self.setTrial(start: startDate)
-                self.busy = false
-                if self.trialActive { Haptics.success() }
-            }
-        } catch {
-            await MainActor.run { self.busy = false; self.message = L("ما قدرنا نبدأ التجربة، جرّب مرة ثانية") }
-        }
-    }
-
-    /// وقت بداية التجربة من السيرفر → ننهيها بعد ٣ أيام
-    func setTrial(start: Date) {
-        let until = start.addingTimeInterval(3 * 86400)
-        guard trialUntil != until else { return }
-        let was = active
-        trialUntil = until
-        d.set(until.timeIntervalSince1970, forKey: "plusTrialUntil")
-        if was != active { changed() }
     }
 
     /// من السيرفر (الأدمن عطاك بلس)
     func setGranted(_ v: Bool) {
         guard v != granted else { return }
-        let was = active
+        let wasActive = active
+        let wasPaid = paidActive
         granted = v
         d.set(v, forKey: "plusGranted")
-        if was != active { changed() }
+        if wasActive != active || wasPaid != paidActive { changed() }
     }
 
-    private func setPurchased(_ v: Bool) {
-        guard v != purchased else { return }
-        let was = active
-        purchased = v
-        d.set(v, forKey: "plusPurchased")
-        if was != active { changed() }
+    private func setState(entitled e: Bool, paid p: Bool, lifetime l: Bool) {
+        guard e != entitled || p != paid || l != lifetime else { return }
+        let wasActive = active
+        let wasPaid = paidActive
+        entitled = e
+        paid = p
+        lifetime = l
+        d.set(e, forKey: "plusEntitled")
+        d.set(p, forKey: "plusPaid")
+        d.set(l, forKey: "plusLifetime")
+        if wasActive != active || wasPaid != paidActive { changed() }
     }
 
     private func changed() {
@@ -233,9 +217,9 @@ final class PlusStore: ObservableObject {
 
 struct PlusView: View {
     @ObservedObject private var plus = PlusStore.shared
-    @ObservedObject private var config = RemoteConfig.shared
     @Environment(\.dismiss) private var dismiss
     @State private var glow = false
+    @State private var showManage = false
 
     var body: some View {
         ZStack {
@@ -304,110 +288,12 @@ struct PlusView: View {
                     .glassCard(tint: Palette.gold)
                     .padding(.top, 22)
 
-                    if plus.active {
-                        if plus.trialActive && !plus.purchased && !plus.granted {
-                            VStack(spacing: 10) {
-                                Text(L("تجربتك المجانية شغّالة — باقي %1$@ يوم", "\(plus.trialDaysLeft)"))
-                                    .font(.system(size: 14, weight: .heavy, design: .rounded))
-                                    .foregroundStyle(Palette.gold)
-                                Text(L("ابقَ مع بلس للأبد — اشترك مرة وحدة"))
-                                    .font(.system(size: 12, weight: .semibold, design: .rounded))
-                                    .foregroundStyle(Palette.text2)
-                                Button {
-                                    Task { await plus.buy() }
-                                } label: {
-                                    if plus.busy {
-                                        ProgressView().tint(Color(hex: 0x3A2600))
-                                    } else {
-                                        Label(L("اشترك في بلس · %1$@", plus.priceText), systemImage: "crown.fill")
-                                    }
-                                }
-                                .buttonStyle(NeonButtonStyle(colors: [Palette.goldLight, Palette.goldDeep]))
-                                .disabled(plus.busy)
-                            }
-                            .padding(.top, 22)
-                        } else {
-                            Text(plus.purchased ? L("شكراً لدعمك 💛 بلس لك مدى الحياة") : L("بلس مفعّل لك من الإدارة"))
-                                .font(.system(size: 13, weight: .semibold, design: .rounded))
-                                .foregroundStyle(Palette.text2)
-                                .padding(.top, 22)
-                        }
+                    if plus.paidActive {
+                        subscriberNote
+                    } else if plus.inTrial {
+                        trialNote
                     } else {
-                        if let offer = config.plusOfferText, config.plusOffer {
-                            Text(offer)
-                                .font(.system(size: 13, weight: .heavy, design: .rounded))
-                                .foregroundStyle(Color(hex: 0x3A2600))
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
-                                .background(Palette.gold, in: Capsule())
-                                .padding(.top, 20)
-                        }
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                    Text(plus.priceText)
-                                        .font(.system(size: 24, weight: .heavy, design: .rounded))
-                                        .foregroundStyle(Palette.gold)
-                                    if let old = plus.regularPriceText {
-                                        Text(old)
-                                            .font(.system(size: 14, weight: .semibold, design: .rounded))
-                                            .foregroundStyle(Palette.text3)
-                                            .strikethrough()
-                                    }
-                                }
-                                Text(L("ادفع مرة وحدة، وتبقى لك للأبد"))
-                                    .font(.system(size: 12, weight: .semibold, design: .rounded))
-                                    .foregroundStyle(Palette.text2)
-                            }
-                            Spacer()
-                            Text(L("بدون اشتراك شهري"))
-                                .font(.system(size: 11, weight: .heavy, design: .rounded))
-                                .foregroundStyle(Color(hex: 0x3A2600))
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 5)
-                                .background(Palette.gold, in: Capsule())
-                        }
-                        .padding(16)
-                        .background(Palette.gold.opacity(0.08), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Palette.gold, lineWidth: 1.5))
-                        .padding(.top, 14)
-
-                        Button {
-                            Task { await plus.buy() }
-                        } label: {
-                            if plus.busy {
-                                ProgressView().tint(Color(hex: 0x3A2600))
-                            } else {
-                                Label(L("اشترك في بلس"), systemImage: "crown.fill")
-                            }
-                        }
-                        .buttonStyle(NeonButtonStyle(colors: [Palette.goldLight, Palette.goldDeep]))
-                        .disabled(plus.busy)
-                        .padding(.top, 14)
-
-                        if plus.canStartTrial {
-                            Button {
-                                Task { await plus.startTrial() }
-                            } label: {
-                                Label(L("جرّب ٣ أيام مجانًا"), systemImage: "gift.fill")
-                            }
-                            .buttonStyle(NeonButtonStyle(colors: [Palette.green, Palette.cyan]))
-                            .disabled(plus.busy)
-                            .padding(.top, 12)
-
-                            Text(L("بدون أي دفع — تنفتح لك كل مميزات بلس ٣ أيام"))
-                                .font(.system(size: 11, weight: .medium, design: .rounded))
-                                .foregroundStyle(Palette.text3)
-                                .padding(.top, 6)
-                        }
-
-                        Button(L("استعادة المشتريات")) {
-                            Task { await plus.restore() }
-                        }
-                        .font(.system(size: 13, weight: .semibold, design: .rounded))
-                        .foregroundStyle(Palette.text2)
-                        .disabled(plus.busy)
-                        .padding(.top, 12)
+                        offerBlock
                     }
 
                     if let m = plus.message {
@@ -431,8 +317,113 @@ struct PlusView: View {
                 .screenWidth()
             }
         }
+        .manageSubscriptionsSheet(isPresented: $showManage)
         .onAppear {
             withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { glow = true }
+        }
+    }
+
+    // المشترك الحالي (دافع، أو لايف تايم، أو من الإدارة)
+    private var subscriberNote: some View {
+        VStack(spacing: 12) {
+            Text(statusText)
+                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .foregroundStyle(Palette.text2)
+                .multilineTextAlignment(.center)
+            if plus.paid && !plus.lifetime {
+                Button(L("إدارة الاشتراك أو إلغاؤه")) { showManage = true }
+                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Palette.text2)
+            }
+        }
+        .padding(.top, 22)
+    }
+
+    private var statusText: String {
+        if plus.lifetime { return L("شكراً لدعمك 💛 بلس لك مدى الحياة") }
+        if plus.paid { return L("اشتراكك شغّال ✓ شكراً لدعمك 💛") }
+        return L("بلس مفعّل لك من الإدارة")
+    }
+
+    // في التجربة المجانية
+    private var trialNote: some View {
+        VStack(spacing: 10) {
+            Label(L("تجربتك المجانية شغّالة ✓"), systemImage: "gift.fill")
+                .font(.system(size: 15, weight: .heavy, design: .rounded))
+                .foregroundStyle(Palette.gold)
+            Text(L("بعد نهاية التجربة يبدأ الاشتراك تلقائياً %1$@ كل ٦ أشهر. تقدر تلغي أي وقت من الإعدادات.", plus.priceText))
+                .font(.system(size: 12, weight: .medium, design: .rounded))
+                .foregroundStyle(Palette.text3)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 10)
+            Button(L("إدارة الاشتراك أو إلغاؤه")) { showManage = true }
+                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .foregroundStyle(Palette.text2)
+        }
+        .padding(.top, 22)
+    }
+
+    // غير مشترك — العرض
+    private var offerBlock: some View {
+        VStack(spacing: 0) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(plus.priceText)
+                            .font(.system(size: 24, weight: .heavy, design: .rounded))
+                            .foregroundStyle(Palette.gold)
+                        Text(L("/ ٦ أشهر"))
+                            .font(.system(size: 14, weight: .semibold, design: .rounded))
+                            .foregroundStyle(Palette.text2)
+                    }
+                    Text(plus.trialEligible ? L("٣ أيام مجاناً، وبعدها يتجدد تلقائياً") : L("يتجدد تلقائياً كل ٦ أشهر"))
+                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .foregroundStyle(Palette.text2)
+                }
+                Spacer()
+                if plus.trialEligible {
+                    Text(L("٣ أيام مجاناً"))
+                        .font(.system(size: 11, weight: .heavy, design: .rounded))
+                        .foregroundStyle(Color(hex: 0x3A2600))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(Palette.gold, in: Capsule())
+                }
+            }
+            .padding(16)
+            .background(Palette.gold.opacity(0.08), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Palette.gold, lineWidth: 1.5))
+            .padding(.top, 14)
+
+            Button {
+                Task { await plus.buy() }
+            } label: {
+                if plus.busy {
+                    ProgressView().tint(Color(hex: 0x3A2600))
+                } else {
+                    Label(plus.trialEligible ? L("ابدأ ٣ أيام مجاناً") : L("اشترك · %1$@", plus.priceText), systemImage: "crown.fill")
+                }
+            }
+            .buttonStyle(NeonButtonStyle(colors: [Palette.goldLight, Palette.goldDeep]))
+            .disabled(plus.busy)
+            .padding(.top, 14)
+
+            Text(L("الاشتراك يتجدد تلقائياً (%1$@ كل ٦ أشهر) ما لم تلغِه قبل ٢٤ ساعة من نهاية الفترة. الدفع يُخصم من حساب آبل، وتقدر تدير الاشتراك أو تلغيه من إعدادات آبل.", plus.priceText))
+                .font(.system(size: 11, weight: .medium, design: .rounded))
+                .foregroundStyle(Palette.text3)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 6)
+                .padding(.top, 10)
+
+            Button(L("استعادة المشتريات")) {
+                Task { await plus.restore() }
+            }
+            .font(.system(size: 13, weight: .semibold, design: .rounded))
+            .foregroundStyle(Palette.text2)
+            .disabled(plus.busy)
+            .padding(.top, 12)
         }
     }
 

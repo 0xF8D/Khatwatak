@@ -30,8 +30,8 @@ final class StreakStore: ObservableObject {
     private let d = UserDefaults.standard
     private var lastSent: Int
 
-    var cap: Int { PlusStore.shared.active ? Self.plusCap : Self.freeCap }
-    var weekly: Int { PlusStore.shared.active ? 2 : 1 }
+    var cap: Int { PlusStore.shared.paidActive ? Self.plusCap : Self.freeCap }
+    var weekly: Int { PlusStore.shared.paidActive ? 2 : 1 }
 
     init() {
         freezes = d.object(forKey: "streakFreezes") as? Int ?? 1
@@ -348,7 +348,7 @@ struct StreakSheet: View {
                     .padding(16)
                     .glassCard(tint: Palette.cyan)
 
-                    if !plus.active {
+                    if !plus.paidActive {
                         Button {
                             showPlus = true
                         } label: {
