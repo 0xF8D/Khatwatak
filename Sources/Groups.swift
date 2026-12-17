@@ -1214,7 +1214,7 @@ struct MemberWeekView: View {
                                 .buttonStyle(NeonButtonStyle(colors: [Palette.orange, Palette.pink]))
                                 .disabled(nudged)
                             }
-                            Text(PlusStore.shared.paidActive ? L("يوصله تنبيه: «قم امشِ» · مرة كل ٦ ساعات") : L("لمشتركين خطوتك بلس 👑"))
+                            Text(L("يوصله تنبيه: «قم امشِ» · مرة كل ٦ ساعات"))
                                 .font(.system(size: 11, design: .rounded))
                                 .foregroundStyle(Palette.text3)
                         }

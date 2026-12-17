@@ -176,10 +176,6 @@ extension FriendStore {
     // MARK: خله يمشي
 
     func nudge(_ m: GroupMember, in g: CloudGroup) async {
-        guard PlusStore.shared.paidActive else {
-            await show(L("«خله يمشي» لمشتركين خطوتك بلس 👑"))
-            return
-        }
         let ok = await run {
             let params = self.auth().merging(["p_code": g.code, "p_member": m.id]) { _, n in n }
             _ = try await self.callV2("darbak_nudge", params)

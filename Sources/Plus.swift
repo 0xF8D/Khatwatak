@@ -289,7 +289,6 @@ struct PlusView: View {
                         }
                         Group {
                             feature("bell.badge.fill", L("«تعداك فلان»"), L("يوصلك تنبيه لو أحد سبقك اليوم أو في التحدي"))
-                            feature("figure.walk.motion", L("خله يمشي 👊"), L("ترسل لأحد في القروب «قم امشِ» ويوصله تنبيه، مرة كل ٦ ساعات"))
                             feature("rectangle.on.rectangle", L("ويدجت القروب"), L("على شاشة القفل: مركزك وكم باقي لك على اللي قدامك"))
                             feature("paintpalette.fill", L("ثيمات"), L("ليلي، ذهبي، ياقوتي، وزمردي"))
                             feature("trophy.fill", L("لوحة الصدارة بإطار ذهبي"), L("اسمك يطلع مميز بين كل الناس"))
