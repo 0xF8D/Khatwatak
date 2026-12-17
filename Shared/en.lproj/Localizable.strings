@@ -795,6 +795,13 @@
 "وجّه الكاميرا على الباركود" = "Point the camera at the barcode";
 "لقيناه ✓ راجع الأرقام واحفظ" = "Found it ✓ Check the numbers and save";
 "ما فيه نت، جرب مرة ثانية" = "No connection, try again";
+"لقيناه ✓" = "Found it ✓";
+"راجع الأرقام واحفظ" = "Check the numbers and save";
+"ما فيه نت" = "No connection";
+"جرب مرة ثانية" = "Try again";
+"ما لقيناه — اكتبه من ملصق المنتج" = "Not found — enter it from the product label";
+"الاسم والسعرات من الملصق واحفظ" = "Name and calories from the label, then save";
+"ينحفظ عندك، ويطلع لغيرك بعد المراجعة" = "Saved for you, and shown to others after review";
 "ما لقينا المنتج، اكتب أرقامه من الملصق مرة وحدة وتنحفظ عندك" = "Product not found. Type its numbers from the label once and they're saved";
 "صوّر باركود المنتج" = "Scan product barcode";
 "الماكروز لنفس الكمية (اختياري)" = "Macros for the same amount (optional)";

@@ -20,7 +20,18 @@ struct IngredientEditor: View {
     @State var fatText: String
     @State private var scanning = false
     @State private var looking = false
-    @State private var scanMessage: String?
+    @State private var scanHint: ScanHint?
+
+    /// حالة نتيجة البحث عن الباركود
+    enum ScanHint {
+        case found, notFound, offline
+        var tint: Color {
+            switch self {
+            case .found:            return Palette.green
+            case .notFound, .offline: return Palette.orange
+            }
+        }
+    }
     /// رقم الباركود اللي يكتبه المستخدم يدويًا (لو ما انقرأ بالكاميرا)
     @State private var manualBarcode = ""
     /// باركود آخر منتج صوّرناه (عشان نرسله لقاعدتنا لو المستخدم كتب أرقامه)
@@ -52,7 +63,7 @@ struct IngredientEditor: View {
 
     private func lookup(_ code: String) {
         looking = true
-        scanMessage = nil
+        scanHint = nil
         scannedCode = code
         manualBarcode = code   // السكان يعبّي الرقم في الخانة تلقائي
         fromOurDB = false
@@ -63,12 +74,12 @@ struct IngredientEditor: View {
                     apply(r.food)
                     fromOurDB = r.fromOurDB
                     looking = false
-                    scanMessage = L("لقيناه ✓ راجع الأرقام واحفظ")
+                    scanHint = .found
                 }
             } catch FoodLookup.Failure.offline {
-                await MainActor.run { looking = false; scanMessage = L("ما فيه نت، جرب مرة ثانية") }
+                await MainActor.run { looking = false; scanHint = .offline }
             } catch {
-                await MainActor.run { looking = false; scanMessage = L("ما لقيناه. اكتب الاسم والسعرات من ملصق المنتج واحفظ — ينحفظ عندك، ويطلع لغيرك بعد المراجعة") }
+                await MainActor.run { looking = false; scanHint = .notFound }
             }
         }
     }
@@ -78,6 +89,54 @@ struct IngredientEditor: View {
     private var kcal: Double? { Num.parse(kcalText) }
     private var valid: Bool {
         !name.trimmingCharacters(in: .whitespaces).isEmpty && amount != nil && kcal != nil
+    }
+
+    // MARK: - كرت نتيجة البحث
+
+    @ViewBuilder
+    private func scanHintCard(_ hint: ScanHint) -> some View {
+        switch hint {
+        case .found:
+            hintRow(icon: "checkmark.seal.fill", tint: Palette.green,
+                    title: L("لقيناه ✓"), note: L("راجع الأرقام واحفظ"))
+        case .offline:
+            hintRow(icon: "wifi.slash", tint: Palette.orange,
+                    title: L("ما فيه نت"), note: L("جرب مرة ثانية"))
+        case .notFound:
+            VStack(alignment: .leading, spacing: 10) {
+                hintRow(icon: "square.and.pencil", tint: Palette.orange,
+                        title: L("ما لقيناه — اكتبه من ملصق المنتج"),
+                        note: L("الاسم والسعرات من الملصق واحفظ"))
+                HStack(spacing: 6) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 12, weight: .bold))
+                    Text(L("ينحفظ عندك، ويطلع لغيرك بعد المراجعة"))
+                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .foregroundStyle(Palette.green)
+            }
+        }
+    }
+
+    private func hintRow(icon: String, tint: Color, title: String, note: String?) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: icon)
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(tint)
+                .frame(width: 20)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .foregroundStyle(tint)
+                if let note {
+                    Text(note)
+                        .font(.system(size: 12, weight: .medium, design: .rounded))
+                        .foregroundStyle(Palette.text2)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     var body: some View {
@@ -101,11 +160,11 @@ struct IngredientEditor: View {
                         }
                         .buttonStyle(NeonButtonStyle(colors: [Palette.cyan, Palette.blue]))
                         .disabled(looking)
-                        if let scanMessage {
-                            Text(scanMessage)
-                                .font(.system(size: 12, weight: .semibold, design: .rounded))
-                                .foregroundStyle(scanMessage.hasSuffix("✓ راجع الأرقام واحفظ") || scanMessage.contains("✓") ? Palette.green : Palette.orange)
-                                .fixedSize(horizontal: false, vertical: true)
+                        if let scanHint {
+                            scanHintCard(scanHint)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(12)
+                                .glassCard(radius: 14, tint: scanHint.tint)
                         }
 
                         // باركود يدوي: لو الكاميرا ما قرأت الرقم، يكتبه هنا
