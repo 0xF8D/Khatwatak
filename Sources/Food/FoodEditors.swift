@@ -707,7 +707,7 @@ struct FoodSearchSheet: View {
                         TextField(L("اكتب اسم المنتج… مثلا: مكرونة"), text: $query)
                             .focused($focused)
                             .submitLabel(.search)
-                            .foregroundStyle(Palette.text)
+                            .foregroundStyle(.white)
                             .onSubmit { run() }
                         if !query.isEmpty {
                             Button {
@@ -736,7 +736,7 @@ struct FoodSearchSheet: View {
                                 .foregroundStyle(Palette.text2)
                             Text(L("ما لقينا شي بهالاسم"))
                                 .font(.system(size: 15, weight: .bold, design: .rounded))
-                                .foregroundStyle(Palette.text)
+                                .foregroundStyle(.white)
                             Text(L("جرّب اسم ثاني، أو صوّر الباركود"))
                                 .font(.system(size: 13, design: .rounded))
                                 .foregroundStyle(Palette.text2)
@@ -751,7 +751,7 @@ struct FoodSearchSheet: View {
                                 .foregroundStyle(Palette.text2)
                             Text(L("اكتب اسم منتج ودوّر عليه"))
                                 .font(.system(size: 15, weight: .bold, design: .rounded))
-                                .foregroundStyle(Palette.text)
+                                .foregroundStyle(.white)
                             Text(L("نبحث في منتجاتنا الموثّقة وفي قاعدة عالمية كبيرة"))
                                 .font(.system(size: 13, design: .rounded))
                                 .foregroundStyle(Palette.text2)
@@ -810,7 +810,7 @@ struct FoodSearchSheet: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(hit.food.name)
                     .font(.system(size: 15, weight: .bold, design: .rounded))
-                    .foregroundStyle(Palette.text)
+                    .foregroundStyle(.white)
                     .lineLimit(1)
                 HStack(spacing: 6) {
                     Text(L("%1$@ سعرة · لكل ١٠٠ %2$@", "\(Fmt.num(hit.food.kcal))", hit.food.unit == .ml ? L("مل") : L("جم")))
