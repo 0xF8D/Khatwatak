@@ -24,6 +24,14 @@ enum FoodLookup {
         var fromOurDB: Bool   // لو true يعني موجود عندنا وموافق عليه — ما نرسله مرة ثانية
     }
 
+    /// نتيجة بحث بالاسم (صف واحد في القائمة)
+    struct SearchHit: Identifiable {
+        let id = UUID()
+        var food: ScannedFood
+        var barcode: String?   // لو من Open Food Facts نحتفظ بالباركود عشان نرسله لقاعدتنا بعد الحفظ
+        var fromOurDB: Bool
+    }
+
     /// يبحث في قاعدتنا أول (منتجات الخليج الموافق عليها)، وبعدها Open Food Facts
     static func lookup(_ code: String) async throws -> Result {
         if let f = await fromOurDB(code) {
@@ -82,7 +90,13 @@ enum FoodLookup {
         }
         guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               (obj["status"] as? Int) == 1,
-              let p = obj["product"] as? [String: Any] else { throw Failure.notFound }
+              let p = obj["product"] as? [String: Any],
+              let food = parseOFF(p) else { throw Failure.notFound }
+        return food
+    }
+
+    /// يحوّل منتج من Open Food Facts إلى ScannedFood (لكل ١٠٠). nil لو ما فيه سعرات.
+    private static func parseOFF(_ p: [String: Any]) -> ScannedFood? {
         let n = p["nutriments"] as? [String: Any] ?? [:]
         func num(_ k: String) -> Double? {
             if let d = n[k] as? Double { return d }
@@ -92,7 +106,7 @@ enum FoodLookup {
         }
         var kcal = num("energy-kcal_100g")
         if kcal == nil, let kj = num("energy_100g") { kcal = kj / 4.184 }
-        guard let kcal else { throw Failure.notFound }
+        guard let kcal, kcal > 0 else { return nil }
 
         let names = AppLang.isArabic
             ? ["product_name_ar", "product_name", "product_name_en"]
@@ -103,12 +117,73 @@ enum FoodLookup {
            !brand.isEmpty, !name.localizedCaseInsensitiveContains(brand) {
             name = name.isEmpty ? brand : "\(name) - \(brand)"
         }
+        guard !name.isEmpty else { return nil }
         // سوائل (مل) لو المنتج مكتوب بالمل
         let per = (p["nutrition_data_per"] as? String ?? "").lowercased()
         let qty = (p["quantity"] as? String ?? "").lowercased()
         let liquid = per.contains("ml") || qty.hasSuffix("ml") || qty.hasSuffix(" l") || qty.hasSuffix("cl")
         return ScannedFood(name: String(name.prefix(40)), unit: liquid ? .ml : .g, kcal: kcal.rounded(),
                            protein: num("proteins_100g"), carbs: num("carbohydrates_100g"), fat: num("fat_100g"))
+    }
+
+    // MARK: - بحث بالاسم
+
+    /// يبحث بالاسم في قاعدتنا (منتجات عربية موافق عليها) ثم Open Food Facts.
+    /// يرجّع قائمة مدمجة؛ قاعدتنا أول عشان النتائج العربية تطلع فوق.
+    static func search(_ query: String) async -> [SearchHit] {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard q.count >= 2 else { return [] }
+        var hits: [SearchHit] = []
+        var seenBarcodes = Set<String>()
+
+        // ١) قاعدتنا الموافق عليها (عربي)
+        for f in await searchOurDB(q) {
+            hits.append(f)
+            if let b = f.barcode { seenBarcodes.insert(b) }
+        }
+        // ٢) Open Food Facts (القاعدة الكاملة)
+        for f in await searchOFF(q) {
+            if let b = f.barcode, seenBarcodes.contains(b) { continue }   // ما نكرّر
+            hits.append(f)
+        }
+        return hits
+    }
+
+    private static func searchOurDB(_ q: String) async -> [SearchHit] {
+        guard Cloud.isConfigured,
+              let data = try? await Cloud.call("darbak_product_search", ["p_q": q]),
+              let arr = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]]
+        else { return [] }
+        func num(_ o: [String: Any], _ k: String) -> Double? {
+            if let d = o[k] as? Double { return d }
+            if let i = o[k] as? Int { return Double(i) }
+            return nil
+        }
+        return arr.compactMap { o in
+            guard let name = o["name"] as? String, let kcal = num(o, "kcal") else { return nil }
+            let unit: FoodUnit = (o["unit"] as? String) == "ml" ? .ml : .g
+            let food = ScannedFood(name: name, unit: unit, kcal: kcal,
+                                   protein: num(o, "protein"), carbs: num(o, "carbs"), fat: num(o, "fat"))
+            return SearchHit(food: food, barcode: o["barcode"] as? String, fromOurDB: true)
+        }
+    }
+
+    private static func searchOFF(_ q: String) async -> [SearchHit] {
+        guard let term = q.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
+              let url = URL(string: "https://world.openfoodfacts.org/cgi/search.pl?search_terms=\(term)&search_simple=1&action=process&json=1&page_size=20&fields=code,product_name,product_name_ar,product_name_en,brands,nutriments,nutrition_data_per,quantity")
+        else { return [] }
+        var req = URLRequest(url: url, timeoutInterval: 15)
+        req.setValue("Khatwatak-iOS/6.3", forHTTPHeaderField: "User-Agent")
+        guard let (data, _) = try? await URLSession.shared.data(for: req),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let products = obj["products"] as? [[String: Any]] else { return [] }
+        var out: [SearchHit] = []
+        for p in products {
+            guard let food = parseOFF(p) else { continue }
+            out.append(SearchHit(food: food, barcode: (p["code"] as? String)?.filter(\.isNumber), fromOurDB: false))
+            if out.count >= 20 { break }
+        }
+        return out
     }
 }
 

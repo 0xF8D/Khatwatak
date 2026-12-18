@@ -19,6 +19,7 @@ struct IngredientEditor: View {
     @State var carbsText: String
     @State var fatText: String
     @State private var scanning = false
+    @State private var searching = false
     @State private var looking = false
     @State private var scanHint: ScanHint?
 
@@ -84,6 +85,15 @@ struct IngredientEditor: View {
         }
     }
 
+    /// اختار المستخدم منتج من نتائج البحث بالاسم
+    private func pick(_ hit: FoodLookup.SearchHit) {
+        apply(hit.food)
+        fromOurDB = hit.fromOurDB
+        scannedCode = hit.barcode
+        manualBarcode = hit.barcode ?? ""
+        scanHint = .found
+    }
+
     private var isNew: Bool { food.ingredient(original.id) == nil }
     private var amount: Double? { Num.parse(amountText).flatMap { $0 > 0 ? $0 : nil } }
     private var kcal: Double? { Num.parse(kcalText) }
@@ -145,21 +155,36 @@ struct IngredientEditor: View {
                 AppBackground()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
-                        Button {
-                            Haptics.tap()
-                            scanning = true
-                        } label: {
-                            HStack(spacing: 8) {
-                                if looking {
-                                    ProgressView().tint(.white)
-                                } else {
-                                    Image(systemName: "barcode.viewfinder")
+                        HStack(spacing: 10) {
+                            Button {
+                                Haptics.tap()
+                                scanning = true
+                            } label: {
+                                HStack(spacing: 8) {
+                                    if looking {
+                                        ProgressView().tint(.white)
+                                    } else {
+                                        Image(systemName: "barcode.viewfinder")
+                                    }
+                                    Text(L("باركود"))
                                 }
-                                Text(L("صوّر باركود المنتج"))
+                                .frame(maxWidth: .infinity)
                             }
+                            .buttonStyle(NeonButtonStyle(colors: [Palette.cyan, Palette.blue]))
+                            .disabled(looking)
+
+                            Button {
+                                Haptics.tap()
+                                searching = true
+                            } label: {
+                                HStack(spacing: 8) {
+                                    Image(systemName: "magnifyingglass")
+                                    Text(L("بحث بالاسم"))
+                                }
+                                .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(NeonButtonStyle(colors: [Palette.violet, Palette.pink]))
                         }
-                        .buttonStyle(NeonButtonStyle(colors: [Palette.cyan, Palette.blue]))
-                        .disabled(looking)
                         if let scanHint {
                             scanHintCard(scanHint)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -245,6 +270,9 @@ struct IngredientEditor: View {
             }
             .fullScreenCover(isPresented: $scanning) {
                 BarcodeScannerSheet { code in lookup(code) }
+            }
+            .sheet(isPresented: $searching) {
+                FoodSearchSheet { hit in pick(hit) }
             }
             .navigationTitle(isNew ? L("مكون جديد") : L("تعديل المكون"))
             .navigationBarTitleDisplayMode(.inline)
@@ -652,5 +680,156 @@ struct QuickAddSheet: View {
                 }
             }
         }
+    }
+}
+
+// MARK: - شاشة البحث عن منتج بالاسم
+
+struct FoodSearchSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let onPick: (FoodLookup.SearchHit) -> Void
+
+    @State private var query = ""
+    @State private var results: [FoodLookup.SearchHit] = []
+    @State private var busy = false
+    @State private var didSearch = false
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                AppBackground()
+                VStack(spacing: 0) {
+                    // خانة البحث
+                    HStack(spacing: 8) {
+                        Image(systemName: "magnifyingglass")
+                            .foregroundStyle(Palette.text2)
+                        TextField(L("اكتب اسم المنتج… مثلا: مكرونة"), text: $query)
+                            .focused($focused)
+                            .submitLabel(.search)
+                            .foregroundStyle(Palette.text)
+                            .onSubmit { run() }
+                        if !query.isEmpty {
+                            Button {
+                                query = ""; results = []; didSearch = false
+                                focused = true
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .foregroundStyle(Palette.text2)
+                            }
+                        }
+                    }
+                    .font(.system(size: 15, weight: .medium, design: .rounded))
+                    .padding(.horizontal, 14).padding(.vertical, 13)
+                    .glassCard(radius: 14)
+                    .padding(.horizontal, 16).padding(.top, 10)
+
+                    if busy {
+                        Spacer()
+                        ProgressView().tint(Palette.cyan)
+                        Spacer()
+                    } else if didSearch && results.isEmpty {
+                        Spacer()
+                        VStack(spacing: 10) {
+                            Image(systemName: "magnifyingglass")
+                                .font(.system(size: 34, weight: .semibold))
+                                .foregroundStyle(Palette.text2)
+                            Text(L("ما لقينا شي بهالاسم"))
+                                .font(.system(size: 15, weight: .bold, design: .rounded))
+                                .foregroundStyle(Palette.text)
+                            Text(L("جرّب اسم ثاني، أو صوّر الباركود"))
+                                .font(.system(size: 13, design: .rounded))
+                                .foregroundStyle(Palette.text2)
+                        }
+                        .padding(30)
+                        Spacer()
+                    } else if results.isEmpty {
+                        Spacer()
+                        VStack(spacing: 10) {
+                            Image(systemName: "fork.knife")
+                                .font(.system(size: 34, weight: .semibold))
+                                .foregroundStyle(Palette.text2)
+                            Text(L("اكتب اسم منتج ودوّر عليه"))
+                                .font(.system(size: 15, weight: .bold, design: .rounded))
+                                .foregroundStyle(Palette.text)
+                            Text(L("نبحث في منتجاتنا الموثّقة وفي قاعدة عالمية كبيرة"))
+                                .font(.system(size: 13, design: .rounded))
+                                .foregroundStyle(Palette.text2)
+                                .multilineTextAlignment(.center)
+                        }
+                        .padding(30)
+                        Spacer()
+                    } else {
+                        ScrollView {
+                            VStack(spacing: 10) {
+                                ForEach(results) { hit in
+                                    Button {
+                                        Haptics.tap()
+                                        onPick(hit)
+                                        dismiss()
+                                    } label: { row(hit) }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                            .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 24)
+                        }
+                        .scrollDismissesKeyboard(.interactively)
+                    }
+                }
+            }
+            .navigationTitle(L("ابحث عن منتج"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L("إغلاق")) { dismiss() }
+                }
+            }
+        }
+        .onAppear { focused = true }
+    }
+
+    private func run() {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard q.count >= 2 else { return }
+        hideKeyboard()
+        busy = true; didSearch = true
+        Task {
+            let r = await FoodLookup.search(q)
+            await MainActor.run { results = r; busy = false }
+        }
+    }
+
+    private func row(_ hit: FoodLookup.SearchHit) -> some View {
+        let tint = hit.fromOurDB ? Palette.green : Palette.cyan
+        return HStack(spacing: 12) {
+            Image(systemName: hit.food.unit == .ml ? "drop.fill" : "fork.knife")
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(tint)
+                .frame(width: 34, height: 34)
+                .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(hit.food.name)
+                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                    .foregroundStyle(Palette.text)
+                    .lineLimit(1)
+                HStack(spacing: 6) {
+                    Text(L("%1$@ سعرة · لكل ١٠٠ %2$@", "\(Fmt.num(hit.food.kcal))", hit.food.unit == .ml ? L("مل") : L("جم")))
+                        .font(.system(size: 12, weight: .medium, design: .rounded))
+                        .foregroundStyle(Palette.text2)
+                    if hit.fromOurDB {
+                        Text(L("موثّق ✓"))
+                            .font(.system(size: 10, weight: .bold, design: .rounded))
+                            .foregroundStyle(Palette.green)
+                    }
+                }
+            }
+            Spacer(minLength: 4)
+            Image(systemName: "chevron.left")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(Palette.text2)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassCard(radius: 14, tint: hit.fromOurDB ? Palette.green : Palette.blue)
     }
 }

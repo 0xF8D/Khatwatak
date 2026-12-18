@@ -802,6 +802,17 @@
 "ما لقيناه — اكتبه من ملصق المنتج" = "Not found — enter it from the product label";
 "الاسم والسعرات من الملصق واحفظ" = "Name and calories from the label, then save";
 "ينحفظ عندك، ويطلع لغيرك بعد المراجعة" = "Saved for you, and shown to others after review";
+"باركود" = "Barcode";
+"بحث بالاسم" = "Search by name";
+"ابحث عن منتج" = "Search for a product";
+"إغلاق" = "Close";
+"اكتب اسم المنتج… مثلا: مكرونة" = "Type a product name… e.g. pasta";
+"ما لقينا شي بهالاسم" = "Nothing found by that name";
+"جرّب اسم ثاني، أو صوّر الباركود" = "Try another name, or scan the barcode";
+"اكتب اسم منتج ودوّر عليه" = "Type a product name and search";
+"نبحث في منتجاتنا الموثّقة وفي قاعدة عالمية كبيرة" = "We search our verified products and a large global database";
+"موثّق ✓" = "Verified ✓";
+"%1$@ سعرة · لكل ١٠٠ %2$@" = "%1$@ cal · per 100 %2$@";
 "ما لقينا المنتج، اكتب أرقامه من الملصق مرة وحدة وتنحفظ عندك" = "Product not found. Type its numbers from the label once and they're saved";
 "صوّر باركود المنتج" = "Scan product barcode";
 "الماكروز لنفس الكمية (اختياري)" = "Macros for the same amount (optional)";
