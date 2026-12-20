@@ -1,6 +1,6 @@
 // خطوتك — © 0xF8D
 //
-// شارة «أول ٥٠» (الرواد): بطاقة أسود وفضي برقمك (#07)، تطلع جنب اسمك في القروب،
+// شارة «أول ١٠٠» (الرواد): بطاقة أسود وفضي برقمك (#07)، تطلع جنب اسمك في القروب،
 // وتنفتح بضغطة، وفيها زر مشاركة. الرقم يجي من السيرفر (darbak_my_status).
 
 import SwiftUI
@@ -102,7 +102,7 @@ struct PioneerSheet: View {
                 Text(name)
                     .font(.system(size: 24, weight: .heavy, design: .rounded))
                     .foregroundStyle(.white)
-                Text(L("واحد من أول ٥٠ شخص حمّلوا خطوتك 🤍"))
+                Text(L("واحد من أول ١٠٠ شخص حمّلوا خطوتك 🤍"))
                     .font(.system(size: 15, weight: .semibold, design: .rounded))
                     .foregroundStyle(Palette.text2)
                     .multilineTextAlignment(.center)
@@ -134,7 +134,7 @@ struct PioneerSheet: View {
             Text(name)
                 .font(.system(size: 26, weight: .heavy, design: .rounded))
                 .foregroundStyle(.white)
-            Text(L("واحد من أول ٥٠ شخص حمّلوا خطوتك 🤍"))
+            Text(L("واحد من أول ١٠٠ شخص حمّلوا خطوتك 🤍"))
                 .font(.system(size: 15, weight: .semibold, design: .rounded))
                 .foregroundStyle(Color.white.opacity(0.7))
         }
@@ -165,7 +165,7 @@ struct PioneerSettingsCard: View {
                         Text(L("بطاقتك 🤍"))
                             .font(.system(size: 16, weight: .heavy, design: .rounded))
                             .foregroundStyle(.white)
-                        Text(L("أنت رقم %1$@ من أول ٥٠ شخص حمّلوا خطوتك. اضغط عشان تشوفها أو تشاركها", "\(Fmt.num(n))"))
+                        Text(L("أنت رقم %1$@ من أول ١٠٠ شخص حمّلوا خطوتك. اضغط عشان تشوفها أو تشاركها", "\(Fmt.num(n))"))
                             .font(.system(size: 12, design: .rounded))
                             .foregroundStyle(Palette.text2)
                             .fixedSize(horizontal: false, vertical: true)

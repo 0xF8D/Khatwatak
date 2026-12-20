@@ -59,6 +59,36 @@ struct AdminStats: Decodable {
     let config: Config
 }
 
+/// فلتر صفحة الناس
+enum PeopleFilter: String, CaseIterable, Identifiable {
+    case all, subscribers, topSteps, topLevel, reported, newest, granted, inactive
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .all:         return "الكل"
+        case .subscribers: return "المشتركين ⭐️"
+        case .topSteps:    return "الأعلى خطوات"
+        case .topLevel:    return "الأعلى لفل"
+        case .reported:    return "المبلَّغ عليهم"
+        case .newest:      return "الجدد"
+        case .granted:     return "بلس مجاني"
+        case .inactive:    return "الخاملين"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .all:         return "person.2.fill"
+        case .subscribers: return "crown.fill"
+        case .topSteps:    return "flame.fill"
+        case .topLevel:    return "star.fill"
+        case .reported:    return "flag.fill"
+        case .newest:      return "sparkles"
+        case .granted:     return "gift.fill"
+        case .inactive:    return "moon.zzz.fill"
+        }
+    }
+}
+
 struct AdminView: View {
     @EnvironmentObject var friends: FriendStore
     @ObservedObject var updates = UpdateChecker.shared
@@ -76,7 +106,14 @@ struct AdminView: View {
     @State private var filled = false
     @State private var tab = 0
     @State private var search = ""
-    @State private var subsOnly = false   // فلتر: المشتركين بس
+    @State private var peopleFilter: PeopleFilter = .all   // فلتر الناس
+
+    // منح بلس بمدة
+    @State private var grantTarget: AdminStats.User?
+    // إشعار موجّه لشخص
+    @State private var pushTarget: AdminStats.User?
+    @State private var pushTitle = ""
+    @State private var pushBody = ""
 
     @State private var minVersion = ""
     @State private var updateMessage = ""
@@ -214,7 +251,7 @@ struct AdminView: View {
         }
         .alert("رقم الرواد", isPresented: Binding(get: { pioneerTarget != nil }, set: { if !$0 { pioneerTarget = nil } }),
                presenting: pioneerTarget) { u in
-            TextField("من ١ لين ٥٠ (فاضي = شيله)", text: $pioneerInput)
+            TextField("من ١ لين ١٠٠ (فاضي = شيله)", text: $pioneerInput)
                 .keyboardType(.numberPad)
             Button("حفظ") {
                 let n = Int(pioneerInput)
@@ -225,7 +262,7 @@ struct AdminView: View {
             }
             Button("إلغاء", role: .cancel) {}
         } message: { u in
-            Text("رقم «\(u.name)» في شارة أول ٥٠")
+            Text("رقم «\(u.name)» في شارة أول ١٠٠")
         }
         .alert("غيّر الاسم", isPresented: Binding(get: { renameTarget != nil }, set: { if !$0 { renameTarget = nil } }),
                presenting: renameTarget) { u in
@@ -246,6 +283,46 @@ struct AdminView: View {
                 Task { await act("darbak_admin_delete_user", ["p_member": u.id], done: "انحذف الحساب") }
             }
             Button("إلغاء", role: .cancel) {}
+        }
+        // منح بلس مجاني: اختر المدة
+        .confirmationDialog(grantTarget.map { "فعّل بلس لـ «\($0.name)» — كم المدة؟" } ?? "",
+                            isPresented: Binding(get: { grantTarget != nil }, set: { if !$0 { grantTarget = nil } }),
+                            titleVisibility: .visible,
+                            presenting: grantTarget) { u in
+            Button("٧ أيام") { grantPlus(u, days: 7, label: "٧ أيام") }
+            Button("شهر") { grantPlus(u, days: 30, label: "شهر") }
+            Button("٣ شهور") { grantPlus(u, days: 90, label: "٣ شهور") }
+            Button("سنة") { grantPlus(u, days: 365, label: "سنة") }
+            Button("للأبد ∞") { grantPlus(u, days: nil, label: "للأبد") }
+            Button("إلغاء", role: .cancel) {}
+        } message: { _ in
+            Text("بعد المدة يرجع عادي تلقائياً. «للأبد» يبقى معاه دايم.")
+        }
+        // إشعار موجّه لشخص واحد
+        .alert(pushTarget.map { "إشعار لـ «\($0.name)»" } ?? "",
+               isPresented: Binding(get: { pushTarget != nil }, set: { if !$0 { pushTarget = nil } }),
+               presenting: pushTarget) { u in
+            TextField("العنوان", text: $pushTitle)
+            TextField("النص (اختياري)", text: $pushBody)
+            Button("إرسال") {
+                let t = pushTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+                let b = pushBody.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !t.isEmpty else { return }
+                Task { await act("darbak_admin_push_one", ["p_member": u.id, "p_title": t, "p_body": b],
+                                 done: "انرسل الإشعار لـ \(u.name)") }
+            }
+            Button("إلغاء", role: .cancel) {}
+        } message: { _ in
+            Text("يوصله إشعار على جواله هو بس (لو مفعّل الإشعارات).")
+        }
+    }
+
+    /// منح بلس بمدة (أيام) أو للأبد (days = nil)
+    private func grantPlus(_ u: AdminStats.User, days: Int?, label: String) {
+        Task {
+            await act("darbak_admin_grant_plus",
+                      ["p_member": u.id, "p_days": days.map { $0 as Any } ?? NSNull()],
+                      done: days == nil ? "تفعّل بلس لـ \(u.name) للأبد 👑" : "تفعّل بلس لـ \(u.name) · \(label) 👑")
         }
     }
 
@@ -351,7 +428,7 @@ struct AdminView: View {
                     tile("جدد اليوم", m.newToday, "person.badge.plus", Palette.green)
                     tile("مشتركين بلس", m.plus, "crown.fill", Palette.gold)
                     tile("بلس مجاني (هدية)", m.plusGranted, "gift.fill", Palette.pink)
-                    tile("الرواد (أول ٥٠)", m.pioneers, "rosette", Palette.text2)
+                    tile("الرواد (أول ١٠٠)", m.pioneers, "rosette", Palette.text2)
                 }
             }
 
@@ -511,20 +588,64 @@ struct AdminView: View {
 
     // MARK: - الناس
 
-    private func usersList(_ s: AdminStats) -> some View {
+    /// ترتيب/تصفية الناس حسب الفلتر المختار
+    private func filteredUsers(_ s: AdminStats) -> [AdminStats.User] {
         let q = search.trimmingCharacters(in: .whitespaces)
+        var base = q.isEmpty ? s.users_list : s.users_list.filter { $0.name.localizedCaseInsensitiveContains(q) }
+        let inactiveCut = Date().addingTimeInterval(-14 * 24 * 3600).timeIntervalSince1970
+        switch peopleFilter {
+        case .all:
+            break
+        case .subscribers:
+            base = base.filter { $0.plus == true }
+        case .topSteps:
+            base = base.sorted { $0.weekSteps > $1.weekSteps }
+        case .topLevel:
+            base = base.sorted { $0.level > $1.level }
+        case .reported:
+            let ids = Set((extras?.reports ?? []).map { $0.target.lowercased() })
+            base = base.filter { ids.contains($0.id.lowercased()) }
+        case .newest:
+            base = base   // القائمة أصلاً مرتبة بالأحدث نشاطاً؛ الجدد غالباً فوق
+        case .granted:
+            base = base.filter { $0.plusG == true }
+        case .inactive:
+            base = base.filter { $0.updated < inactiveCut }.sorted { $0.updated < $1.updated }
+        }
+        return base
+    }
+
+    private func usersList(_ s: AdminStats) -> some View {
+        let list = filteredUsers(s)
         let subsCount = s.users_list.filter { $0.plus == true }.count
-        let base = q.isEmpty ? s.users_list : s.users_list.filter { $0.name.localizedCaseInsensitiveContains(q) }
-        let list = subsOnly ? base.filter { $0.plus == true } : base
         return VStack(alignment: .leading, spacing: 10) {
             InputField(title: "دور بالاسم", text: $search, placeholder: "اسم الشخص")
-            // فلتر: الكل / المشتركين بس
-            Picker("", selection: $subsOnly) {
-                Text("الكل").tag(false)
-                Text("المشتركين ⭐️ (\(Fmt.num(subsCount)))").tag(true)
+            // فلتر الناس: منسدلة فيها كل الخيارات
+            Menu {
+                Picker("الفلتر", selection: $peopleFilter) {
+                    ForEach(PeopleFilter.allCases) { f in
+                        Label(f.label, systemImage: f.icon).tag(f)
+                    }
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "line.3.horizontal.decrease.circle.fill")
+                    Text("الفلتر: \(peopleFilter.label)")
+                        .fontWeight(.bold)
+                    if peopleFilter == .subscribers { Text("(\(Fmt.num(subsCount)))") }
+                    Spacer()
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(size: 11))
+                }
+                .font(.system(size: 14, design: .rounded))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 11)
+                .frame(maxWidth: .infinity)
+                .background(Palette.cyan.opacity(0.14), in: Capsule())
+                .overlay(Capsule().strokeBorder(Palette.cyan.opacity(0.4), lineWidth: 1))
             }
-            .pickerStyle(.segmented)
-            Text("\(Fmt.num(list.count)) شخص · الأحدث نشاطا فوق")
+            Text("\(Fmt.num(list.count)) شخص · \(peopleFilter == .all ? "الأحدث نشاطا فوق" : peopleFilter.label)")
                 .font(.system(size: 12, design: .rounded))
                 .foregroundStyle(Palette.text3)
             ForEach(list) { u in
@@ -569,6 +690,13 @@ struct AdminView: View {
                     let isMe = friends.isMe(id: u.id)
                     Menu {
                             Button {
+                                pushTitle = ""
+                                pushBody = ""
+                                pushTarget = u
+                            } label: {
+                                Label("إرسال إشعار", systemImage: "bell.badge.fill")
+                            }
+                            Button {
                                 UIPasteboard.general.string = u.id
                                 toast = "نسخت رقمه"
                             } label: {
@@ -589,11 +717,19 @@ struct AdminView: View {
                             }
                             if let e = extras {
                                 let granted = e.isGranted(u.id)
-                                Button {
-                                    Task { await act("darbak_admin_set_member", ["p_member": u.id, "p_field": "plus", "p_value": !granted],
-                                                     done: granted ? "انشال بلس" : "تفعّل بلس له 👑") }
-                                } label: {
-                                    Label(granted ? "شيل بلس المجاني" : "فعّل له بلس مجاني", systemImage: "crown.fill")
+                                if granted {
+                                    Button(role: .destructive) {
+                                        Task { await act("darbak_admin_set_member", ["p_member": u.id, "p_field": "plus", "p_value": false],
+                                                         done: "انشال بلس") }
+                                    } label: {
+                                        Label("شيل بلس المجاني", systemImage: "crown.fill")
+                                    }
+                                } else {
+                                    Button {
+                                        grantTarget = u
+                                    } label: {
+                                        Label("فعّل له بلس مجاني", systemImage: "crown.fill")
+                                    }
                                 }
                                 let hidden = e.isHidden(u.id)
                                 Button {

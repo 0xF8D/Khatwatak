@@ -33,6 +33,9 @@ struct Ingredient: Codable, Identifiable, Equatable {
     func kcal(for amount: Double) -> Double {
         refAmount > 0 ? amount / refAmount * refKcal : 0
     }
+    func protein(for amount: Double) -> Double? { refProtein.map { refAmount > 0 ? amount / refAmount * $0 : 0 } }
+    func carbs(for amount: Double) -> Double? { refCarbs.map { refAmount > 0 ? amount / refAmount * $0 : 0 } }
+    func fat(for amount: Double) -> Double? { refFat.map { refAmount > 0 ? amount / refAmount * $0 : 0 } }
 }
 
 struct RecipeItem: Codable, Identifiable, Equatable {
@@ -70,6 +73,9 @@ struct FoodLogEntry: Codable, Identifiable, Equatable {
     var date: Date
     var name: String
     var kcal: Double
+    var protein: Double? = nil
+    var carbs: Double? = nil
+    var fat: Double? = nil
 }
 
 enum Plan: String, Codable, CaseIterable, Identifiable {
@@ -232,14 +238,41 @@ final class FoodStore: ObservableObject {
         r.kind == .single ? total(r) : total(r) / Double(max(r.days, 1))
     }
 
+    // MARK: - Macros
+
+    /// ماكروز الطبخة كاملة (جمع مكوناتها)
+    func totalMacros(_ r: Recipe) -> (p: Double, c: Double, f: Double) {
+        var p = 0.0, c = 0.0, f = 0.0
+        for it in r.items {
+            if let ing = ingredient(it.ingredientID) {
+                p += ing.protein(for: it.amount) ?? 0
+                c += ing.carbs(for: it.amount) ?? 0
+                f += ing.fat(for: it.amount) ?? 0
+            }
+        }
+        return (p, c, f)
+    }
+
+    /// ماكروز الوجبة الوحدة (بعد القسمة لو مجموعة)
+    func perMealMacros(_ r: Recipe) -> (p: Double, c: Double, f: Double) {
+        let t = totalMacros(r)
+        let d = r.kind == .single ? 1.0 : Double(max(r.meals, 1))
+        return (t.p / d, t.c / d, t.f / d)
+    }
+
     // MARK: - Log
 
     func logMeal(_ r: Recipe) {
-        log.append(FoodLogEntry(date: Date(), name: r.name, kcal: perMeal(r)))
+        let m = perMealMacros(r)
+        log.append(FoodLogEntry(date: Date(), name: r.name, kcal: perMeal(r),
+                                protein: m.p > 0 ? m.p : nil,
+                                carbs: m.c > 0 ? m.c : nil,
+                                fat: m.f > 0 ? m.f : nil))
     }
 
-    func addLog(name: String, kcal: Double) {
-        log.append(FoodLogEntry(date: Date(), name: name, kcal: kcal))
+    func addLog(name: String, kcal: Double, protein: Double? = nil, carbs: Double? = nil, fat: Double? = nil) {
+        log.append(FoodLogEntry(date: Date(), name: name, kcal: kcal,
+                                protein: protein, carbs: carbs, fat: fat))
     }
 
     func deleteLog(_ e: FoodLogEntry) {
@@ -253,4 +286,18 @@ final class FoodStore: ObservableObject {
     }
 
     var todayEaten: Double { todayLog.reduce(0) { $0 + $1.kcal } }
+
+    /// مجموع ماكروز سجل اليوم كامل
+    var todayMacros: (p: Double, c: Double, f: Double) {
+        FoodStore.macros(of: todayLog)
+    }
+
+    /// مجموع الماكروز والسعرات لمجموعة سجلات (نستخدمه للتحديد)
+    static func macros(of entries: [FoodLogEntry]) -> (kcal: Double, p: Double, c: Double, f: Double) {
+        var k = 0.0, p = 0.0, c = 0.0, f = 0.0
+        for e in entries {
+            k += e.kcal; p += e.protein ?? 0; c += e.carbs ?? 0; f += e.fat ?? 0
+        }
+        return (k, p, c, f)
+    }
 }

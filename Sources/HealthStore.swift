@@ -94,6 +94,10 @@ final class HealthStore: ObservableObject {
     private let settings = AppSettings.shared
     private let store = HKHealthStore()
     private let stepType = HKQuantityType(.stepCount)
+    /// نستثني الخطوات المُدخلة يدويًا في تطبيق «الصحة» (ضد الغش) — نحسب بس خطوات الجوال/الساعة الحقيقية
+    private static let notUserEntered = NSCompoundPredicate(notPredicateWithSubpredicate:
+        HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeyWasUserEntered,
+                                    operatorType: .equalTo, value: NSNumber(value: true)))
     private let livePedometer = CMPedometer()
     private let historyPedometer = CMPedometer()
     /// سؤال إذن الحركة ما يطلع إلا من صفحة اللياقة في التهيئة. غير كذا ما نشغّل العدّاد لو الإذن ما تحدّد.
@@ -395,7 +399,8 @@ final class HealthStore: ObservableObject {
         let todayStart = cal.startOfDay(for: Date())
         let from = cal.date(byAdding: .year, value: -5, to: todayStart) ?? todayStart
 
-        let predicate = HKQuery.predicateForSamples(withStart: from, end: nil, options: [])
+        let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+            HKQuery.predicateForSamples(withStart: from, end: nil, options: []), Self.notUserEntered])
         let q = HKStatisticsCollectionQuery(
             quantityType: stepType,
             quantitySamplePredicate: predicate,
@@ -461,7 +466,8 @@ final class HealthStore: ObservableObject {
         let todayStart = cal.startOfDay(for: Date())
         guard let from = cal.date(byAdding: .day, value: -13, to: todayStart) else { return }
         let gen = queryGeneration
-        let predicate = HKQuery.predicateForSamples(withStart: from, end: nil, options: [])
+        let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+            HKQuery.predicateForSamples(withStart: from, end: nil, options: []), Self.notUserEntered])
         let q = HKStatisticsCollectionQuery(
             quantityType: stepType,
             quantitySamplePredicate: predicate,
@@ -513,7 +519,8 @@ final class HealthStore: ObservableObject {
     private func sum(_ id: HKQuantityTypeIdentifier, _ unit: HKUnit, from: Date, to: Date) async -> Double {
         guard HKHealthStore.isHealthDataAvailable() else { return 0 }
         return await withCheckedContinuation { cont in
-            let predicate = HKQuery.predicateForSamples(withStart: from, end: to, options: .strictStartDate)
+            let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+                HKQuery.predicateForSamples(withStart: from, end: to, options: .strictStartDate), Self.notUserEntered])
             let q = HKStatisticsQuery(quantityType: HKQuantityType(id),
                                       quantitySamplePredicate: predicate,
                                       options: .cumulativeSum) { _, stats, _ in

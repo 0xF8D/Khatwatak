@@ -89,9 +89,14 @@ struct TodayFoodSection: View {
     @EnvironmentObject var food: FoodStore
     @Binding var section: FoodSection
     @Binding var showQuickAdd: Bool
+    /// الأكلات المحدّدة (نجمع ماكروزها؛ لو فاضي نعرض اليوم كامل)
+    @State private var selected: Set<UUID> = []
 
     var body: some View {
         let eaten = food.todayEaten
+        let entries = food.todayLog
+        let shown = selected.isEmpty ? entries : entries.filter { selected.contains($0.id) }
+        let m = FoodStore.macros(of: shown)
         VStack(alignment: .leading, spacing: 16) {
             if let profile = food.profile {
                 targetCard(profile: profile, eaten: eaten)
@@ -108,11 +113,11 @@ struct TodayFoodSection: View {
                 }
                 .padding(16)
                 .glassCard()
-                if eaten > 0 {
-                    Text(L("أكلت اليوم: %1$@ سعرة", "\(Fmt.num(eaten))"))
-                        .font(.system(size: 15, weight: .semibold, design: .rounded))
-                        .foregroundStyle(Palette.orange)
-                }
+            }
+
+            // ماكروز: ٤ مربعات — اليوم كامل، أو المحدّد
+            if !entries.isEmpty {
+                macroTiles(m: m)
             }
 
             Button {
@@ -122,79 +127,162 @@ struct TodayFoodSection: View {
             }
             .buttonStyle(NeonButtonStyle(colors: [Palette.orange, Palette.pink]))
 
+            // أكلت من طبخاتي — قائمة منسدلة بكل الطبخات
             if !food.recipes.isEmpty {
-                VStack(alignment: .leading, spacing: 10) {
+                recipesMenu
+            }
+
+            dayLog(entries: entries)
+        }
+    }
+
+    // MARK: - ماكروز ٤ مربعات
+
+    private func macroTiles(m: (kcal: Double, p: Double, c: Double, f: Double)) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(selected.isEmpty ? L("ماكروز اليوم") : L("المحدّد · %1$@", "\(Fmt.num(Double(selected.count)))"))
+                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                Spacer()
+                if !selected.isEmpty {
+                    Button { withAnimation { selected.removeAll() } } label: {
+                        Text(L("ألغِ التحديد"))
+                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .foregroundStyle(Palette.cyan)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            HStack(spacing: 8) {
+                macroTile(L("سعرة"), Fmt.num(m.kcal), Palette.orange, "flame.fill")
+                macroTile(L("بروتين"), Fmt.num(m.p), Palette.cyan, "bolt.fill")
+                macroTile(L("كارب"), Fmt.num(m.c), Palette.violet, "leaf.fill")
+                macroTile(L("دهون"), Fmt.num(m.f), Palette.gold, "drop.fill")
+            }
+        }
+    }
+
+    private func macroTile(_ label: String, _ value: String, _ color: Color, _ icon: String) -> some View {
+        VStack(spacing: 4) {
+            Image(systemName: icon)
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(color)
+            Text(value)
+                .font(.system(size: 15, weight: .heavy, design: .rounded))
+                .foregroundStyle(.white)
+                .lineLimit(1).minimumScaleFactor(0.6)
+            Text(label)
+                .font(.system(size: 10, weight: .medium, design: .rounded))
+                .foregroundStyle(Palette.text2)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .glassCard(radius: 14, tint: color)
+    }
+
+    // MARK: - قائمة الطبخات المنسدلة
+
+    private var recipesMenu: some View {
+        Menu {
+            ForEach(food.recipes) { r in
+                Button {
+                    Haptics.tap()
+                    food.logMeal(r)
+                } label: {
+                    Text(L("%1$@ · %2$@ سعرة", r.name, "\(Fmt.num(food.perMeal(r)))"))
+                }
+            }
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "fork.knife")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(Palette.orange)
+                    .frame(width: 22)
+                VStack(alignment: .leading, spacing: 2) {
                     Text(L("أكلت من طبخاتي"))
                         .font(.system(size: 15, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 10) {
-                            ForEach(food.recipes) { r in
-                                Button {
-                                    Haptics.tap()
-                                    food.logMeal(r)
-                                } label: {
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text(r.name)
-                                            .font(.system(size: 14, weight: .bold, design: .rounded))
-                                            .foregroundStyle(.white)
-                                            .lineLimit(1)
-                                        Text(L("+ %1$@ سعرة", "\(Fmt.num(food.perMeal(r)))"))
-                                            .font(.system(size: 12, design: .rounded))
-                                            .foregroundStyle(Palette.orange)
-                                    }
-                                    .padding(.horizontal, 14)
-                                    .padding(.vertical, 10)
-                                    .glassCard(radius: 14, tint: Palette.orange)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
+                    Text(L("اختر طبخة وتنضاف للسجل"))
+                        .font(.system(size: 11, design: .rounded))
+                        .foregroundStyle(Palette.text2)
                 }
+                Spacer()
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(Palette.text2)
             }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassCard(radius: 14, tint: Palette.orange)
+        }
+    }
 
-            VStack(alignment: .leading, spacing: 0) {
+    // MARK: - سجل اليوم (قابل للتحديد)
+
+    private func dayLog(entries: [FoodLogEntry]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
                 Text(L("سجل اليوم"))
                     .font(.system(size: 16, weight: .bold, design: .rounded))
                     .foregroundStyle(.white)
-                    .padding(.bottom, 10)
-                if food.todayLog.isEmpty {
-                    Text(L("ما سجلت شي اليوم."))
-                        .font(.system(size: 13, design: .rounded))
+                Spacer()
+                if !entries.isEmpty {
+                    Text(L("اضغط أكلة تشوف ماكروزها"))
+                        .font(.system(size: 10, design: .rounded))
                         .foregroundStyle(Palette.text3)
-                } else {
-                    ForEach(food.todayLog) { e in
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(e.name.isEmpty ? L("سعرات") : e.name)
-                                    .font(.system(size: 15, weight: .semibold, design: .rounded))
-                                    .foregroundStyle(.white)
-                                Text(Fmt.time(e.date))
-                                    .font(.system(size: 11, design: .rounded))
-                                    .foregroundStyle(Palette.text3)
-                            }
-                            Spacer()
-                            Text(L("%1$@ سعرة", "\(Fmt.num(e.kcal))"))
-                                .font(.system(size: 14, weight: .bold, design: .rounded))
-                                .foregroundStyle(Palette.orange)
-                            Button {
-                                food.deleteLog(e)
-                            } label: {
-                                Image(systemName: "xmark.circle.fill")
-                                    .foregroundStyle(Palette.text3)
-                            }
-                            .buttonStyle(.plain)
-                            .padding(.leading, 6)
-                        }
-                        .padding(.vertical, 9)
-                        Divider().overlay(Color.white.opacity(0.08))
-                    }
                 }
             }
-            .padding(16)
-            .glassCard()
+            .padding(.bottom, 10)
+            if entries.isEmpty {
+                Text(L("ما سجلت شي اليوم."))
+                    .font(.system(size: 13, design: .rounded))
+                    .foregroundStyle(Palette.text3)
+            } else {
+                ForEach(entries) { e in
+                    let isSel = selected.contains(e.id)
+                    HStack {
+                        Image(systemName: isSel ? "checkmark.circle.fill" : "circle")
+                            .font(.system(size: 17))
+                            .foregroundStyle(isSel ? Palette.cyan : Palette.text3)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(e.name.isEmpty ? L("سعرات") : e.name)
+                                .font(.system(size: 15, weight: .semibold, design: .rounded))
+                                .foregroundStyle(.white)
+                            Text(Fmt.time(e.date))
+                                .font(.system(size: 11, design: .rounded))
+                                .foregroundStyle(Palette.text3)
+                        }
+                        Spacer()
+                        Text(L("%1$@ سعرة", "\(Fmt.num(e.kcal))"))
+                            .font(.system(size: 14, weight: .bold, design: .rounded))
+                            .foregroundStyle(Palette.orange)
+                        Button {
+                            food.deleteLog(e)
+                            selected.remove(e.id)
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundStyle(Palette.text3)
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.leading, 6)
+                    }
+                    .padding(.vertical, 9)
+                    .padding(.horizontal, 6)
+                    .background(isSel ? Palette.cyan.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        Haptics.tap()
+                        withAnimation(.easeOut(duration: 0.15)) {
+                            if isSel { selected.remove(e.id) } else { selected.insert(e.id) }
+                        }
+                    }
+                    Divider().overlay(Color.white.opacity(0.08))
+                }
+            }
         }
+        .padding(16)
+        .glassCard()
     }
 
     private func targetCard(profile: Profile, eaten: Double) -> some View {
