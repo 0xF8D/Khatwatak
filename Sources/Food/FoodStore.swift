@@ -287,11 +287,6 @@ final class FoodStore: ObservableObject {
 
     var todayEaten: Double { todayLog.reduce(0) { $0 + $1.kcal } }
 
-    /// مجموع ماكروز سجل اليوم كامل
-    var todayMacros: (p: Double, c: Double, f: Double) {
-        FoodStore.macros(of: todayLog)
-    }
-
     /// مجموع الماكروز والسعرات لمجموعة سجلات (نستخدمه للتحديد)
     static func macros(of entries: [FoodLogEntry]) -> (kcal: Double, p: Double, c: Double, f: Double) {
         var k = 0.0, p = 0.0, c = 0.0, f = 0.0

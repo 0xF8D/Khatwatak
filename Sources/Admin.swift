@@ -148,60 +148,7 @@ struct AdminView: View {
                         }
 
                         if let s = stats {
-                            switch tab {
-                            case 0: overview(s)
-                            case 5:
-                                if let m = more {
-                                    EarningsAdminView(more: m, act: act)
-                                } else {
-                                    notice("شغّل ملف supabase/v9.sql عشان تطلع «أرباحي»")
-                                }
-                                if let e = extras {
-                                    PlusAdminCard(extras: e, act: act)
-                                }
-                                PreviewFreeCard()
-                                if let m = more {
-                                    NotifyPurchasesAdminCard(more: m, act: act)
-                                }
-                                if let m = more, !(m.money.plusStrict ?? false) {
-                                    // تختفي أول ما تتشغل: بعدها حماية بلس شغالة دايم
-                                    PlusStrictAdminCard(more: m, act: act)
-                                }
-                            case 6:
-                                if let m = more {
-                                    AdminLogList(log: m.log, owner: owner, clear: clearLog)
-                                } else {
-                                    notice("شغّل ملف supabase/v9.sql عشان يشتغل السجل")
-                                }
-                            case 7:
-                                BroadcastAdminCard(act: act)
-                                announceCard
-                            case 8:
-                                if let e = extras {
-                                    ChallengesAdminCard(extras: e, act: act)
-                                } else {
-                                    notice("شغّل ملف supabase/v5.sql عشان تطلع التحديات")
-                                }
-                                if let m = more {
-                                    SpecialChallengeAdminCard(more: m, act: act)
-                                }
-                            case 9:
-                                if let m = more {
-                                    MaintenanceAdminCard(more: m, act: act)
-                                }
-                                updateCard(s)
-                            case 10: ProductsAdminCard()
-                            case 2: usersList(s)
-                            case 3:
-                                if let m = more { TopGroupsAdminCard(groups: m.topGroups) }
-                                groupsList(s)
-                            default:
-                                if let e = extras {
-                                    ReportsAdminList(extras: e, act: act)
-                                } else {
-                                    notice("شغّل ملف supabase/v5.sql عشان تشتغل البلاغات")
-                                }
-                            }
+                            tabContent(s)
                         } else if loading {
                             ProgressView().tint(.white)
                                 .frame(maxWidth: .infinity)
@@ -413,6 +360,65 @@ struct AdminView: View {
         }
     }
 
+    // MARK: - محتوى التبويبات
+
+    @ViewBuilder
+    private func tabContent(_ s: AdminStats) -> some View {
+        switch tab {
+        case 0: overview(s)
+        case 5:
+            if let m = more {
+                EarningsAdminView(more: m, act: act)
+            } else {
+                notice("شغّل ملف supabase/v9.sql عشان تطلع «أرباحي»")
+            }
+            if let e = extras {
+                PlusAdminCard(extras: e, act: act)
+            }
+            PreviewFreeCard()
+            if let m = more {
+                NotifyPurchasesAdminCard(more: m, act: act)
+            }
+            if let m = more, !(m.money.plusStrict ?? false) {
+                PlusStrictAdminCard(more: m, act: act)
+            }
+        case 6:
+            if let m = more {
+                AdminLogList(log: m.log, owner: owner, clear: clearLog)
+            } else {
+                notice("شغّل ملف supabase/v9.sql عشان يشتغل السجل")
+            }
+        case 7:
+            BroadcastAdminCard(act: act)
+            announceCard
+        case 8:
+            if let e = extras {
+                ChallengesAdminCard(extras: e, act: act)
+            } else {
+                notice("شغّل ملف supabase/v5.sql عشان تطلع التحديات")
+            }
+            if let m = more {
+                SpecialChallengeAdminCard(more: m, act: act)
+            }
+        case 9:
+            if let m = more {
+                MaintenanceAdminCard(more: m, act: act)
+            }
+            updateCard(s)
+        case 10: ProductsAdminCard()
+        case 2: usersList(s)
+        case 3:
+            if let m = more { TopGroupsAdminCard(groups: m.topGroups) }
+            groupsList(s)
+        default:
+            if let e = extras {
+                ReportsAdminList(extras: e, act: act)
+            } else {
+                notice("شغّل ملف supabase/v5.sql عشان تشتغل البلاغات")
+            }
+        }
+    }
+
     // MARK: - نظرة عامة
 
     private func overview(_ s: AdminStats) -> some View {
@@ -606,7 +612,7 @@ struct AdminView: View {
             let ids = Set((extras?.reports ?? []).map { $0.target.lowercased() })
             base = base.filter { ids.contains($0.id.lowercased()) }
         case .newest:
-            base = base   // القائمة أصلاً مرتبة بالأحدث نشاطاً؛ الجدد غالباً فوق
+            break         // القائمة أصلاً مرتبة بالأحدث نشاطاً؛ الجدد غالباً فوق
         case .granted:
             base = base.filter { $0.plusG == true }
         case .inactive:
