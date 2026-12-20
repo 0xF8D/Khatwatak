@@ -91,6 +91,8 @@ struct TodayFoodSection: View {
     @Binding var showQuickAdd: Bool
     /// الأكلات المحدّدة (نجمع ماكروزها؛ لو فاضي نعرض اليوم كامل)
     @State private var selected: Set<UUID> = []
+    /// قائمة الطبخات مفتوحة ولا لا
+    @State private var showRecipes = false
 
     var body: some View {
         let eaten = food.todayEaten
@@ -120,19 +122,20 @@ struct TodayFoodSection: View {
                 macroTiles(m: m)
             }
 
-            Button {
-                showQuickAdd = true
-            } label: {
-                Label(L("سجل سعرات"), systemImage: "plus")
-            }
-            .buttonStyle(NeonButtonStyle(colors: [Palette.orange, Palette.pink]))
-
-            // أكلت من طبخاتي — قائمة منسدلة بكل الطبخات
+            // أكلت من طبخاتي — تنفتح داخل البطاقة
             if !food.recipes.isEmpty {
-                recipesMenu
+                recipesSection
             }
 
             dayLog(entries: entries)
+
+            // سعرات مو مسجلة (يدوي) — آخر شي
+            Button {
+                showQuickAdd = true
+            } label: {
+                Label(L("سعرات مو مسجلة"), systemImage: "plus")
+            }
+            .buttonStyle(NeonButtonStyle(colors: [Palette.orange, Palette.pink]))
         }
     }
 
@@ -183,39 +186,74 @@ struct TodayFoodSection: View {
 
     // MARK: - قائمة الطبخات المنسدلة
 
-    private var recipesMenu: some View {
-        Menu {
-            ForEach(food.recipes) { r in
-                Button {
-                    Haptics.tap()
-                    food.logMeal(r)
-                } label: {
-                    Text(L("%1$@ · %2$@ سعرة", r.name, "\(Fmt.num(food.perMeal(r)))"))
-                }
-            }
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "fork.knife")
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(Palette.orange)
-                    .frame(width: 22)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L("أكلت من طبخاتي"))
-                        .font(.system(size: 15, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
-                    Text(L("اختر طبخة وتنضاف للسجل"))
-                        .font(.system(size: 11, design: .rounded))
+    private var recipesSection: some View {
+        VStack(spacing: 0) {
+            // الرأس: يفتح/يقفل القائمة
+            Button {
+                Haptics.tap()
+                withAnimation(.easeInOut(duration: 0.25)) { showRecipes.toggle() }
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "fork.knife")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(Palette.orange)
+                        .frame(width: 22)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L("أكلت من طبخاتي"))
+                            .font(.system(size: 15, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white)
+                        Text(L("اختر طبخة وتنضاف للسجل"))
+                            .font(.system(size: 11, design: .rounded))
+                            .foregroundStyle(Palette.text2)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 14, weight: .bold))
                         .foregroundStyle(Palette.text2)
+                        .rotationEffect(.degrees(showRecipes ? 180 : 0))
                 }
-                Spacer()
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(Palette.text2)
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .glassCard(radius: 14, tint: Palette.orange)
+            .buttonStyle(.plain)
+
+            // القائمة: صفوف أنيقة داخل نفس البطاقة
+            if showRecipes {
+                VStack(spacing: 8) {
+                    ForEach(food.recipes) { r in
+                        Button {
+                            Haptics.tap()
+                            food.logMeal(r)
+                            withAnimation(.easeInOut(duration: 0.25)) { showRecipes = false }
+                        } label: {
+                            HStack(spacing: 10) {
+                                Text(r.name)
+                                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+                                    .foregroundStyle(.white)
+                                    .lineLimit(1)
+                                Spacer(minLength: 6)
+                                Text(L("%1$@ سعرة", "\(Fmt.num(food.perMeal(r)))"))
+                                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                                    .foregroundStyle(Palette.orange)
+                                Image(systemName: "plus.circle.fill")
+                                    .font(.system(size: 18))
+                                    .foregroundStyle(Palette.orange)
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 11)
+                            .frame(maxWidth: .infinity)
+                            .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 11))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.bottom, 12)
+            }
         }
+        .glassCard(radius: 14, tint: Palette.orange)
     }
 
     // MARK: - سجل اليوم (قابل للتحديد)
@@ -228,7 +266,7 @@ struct TodayFoodSection: View {
                     .foregroundStyle(.white)
                 Spacer()
                 if !entries.isEmpty {
-                    Text(L("اضغط أكلة تشوف ماكروزها"))
+                    Text(L("اضغط أكلة تشوف الماكروز حقها"))
                         .font(.system(size: 10, design: .rounded))
                         .foregroundStyle(Palette.text3)
                 }

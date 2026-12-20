@@ -55,9 +55,6 @@ struct SettingsView: View {
                             AppleAccountCard()
                         }
                         ThemePicker(openPlus: { showPlus = true })
-                        if Cloud.isConfigured && friends.consented && friends.hasName {
-                            InviteCard()
-                        }
                         goalCard
                         WaterGoalCard()
                         if health.access != .ok && health.access != .checking {
