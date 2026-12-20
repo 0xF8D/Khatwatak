@@ -10,6 +10,7 @@ struct AdminExtras: Decodable {
     struct Report: Decodable, Identifiable {
         let id: Int
         let reason: String
+        let note: String?
         let group: String?
         let created: Double
         let target: String
@@ -256,6 +257,14 @@ struct ReportsAdminList: View {
                     Text("السبب: \(r.reason) · من: \(r.reporterName)\(r.group.map { " · قروب \($0)" } ?? "")")
                         .font(.system(size: 12, design: .rounded))
                         .foregroundStyle(Palette.text2)
+                    if let note = r.note, !note.isEmpty {
+                        Text("«\(note)»")
+                            .font(.system(size: 13, weight: .semibold, design: .rounded))
+                            .foregroundStyle(.white)
+                            .padding(10)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Palette.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
                     HStack(spacing: 8) {
                         Button("سمّه «مستخدم»") {
                             Task { await act("darbak_admin_rename", ["p_member": r.target, "p_name": "مستخدم"], "تغير اسمه") }

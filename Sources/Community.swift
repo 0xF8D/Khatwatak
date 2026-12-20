@@ -275,10 +275,12 @@ final class CommunityStore: ObservableObject {
 
     // MARK: البلاغات والحظر
 
-    func report(_ id: String, group: String?, reason: ReportReason) async {
+    func report(_ id: String, group: String?, reason: ReportReason, note: String? = nil) async {
         let f = FriendStore.shared
         var params: [String: Any] = ["p_target": id, "p_reason": reason.rawValue]
         if let group { params["p_group"] = group } else { params["p_group"] = NSNull() }
+        let trimmed = note?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        params["p_note"] = trimmed.isEmpty ? NSNull() : String(trimmed.prefix(200))
         do {
             _ = try await Cloud.call("darbak_report", f.auth().merging(params) { _, n in n })
             await f.show(L("وصل بلاغك ✓ بنراجعه"))
@@ -310,6 +312,8 @@ struct ReportBlockBar: View {
     @ObservedObject private var community = CommunityStore.shared
     @State private var askReport = false
     @State private var askBlock = false
+    @State private var askNote = false
+    @State private var noteText = ""
 
     var body: some View {
         HStack(spacing: 10) {
@@ -339,10 +343,24 @@ struct ReportBlockBar: View {
         .confirmationDialog(L("وش المشكلة في «%1$@»؟", "\(name)"), isPresented: $askReport, titleVisibility: .visible) {
             ForEach(ReportReason.allCases) { r in
                 Button(L(r.rawValue)) {
-                    Task { await community.report(id, group: group, reason: r) }
+                    if r == .other {
+                        noteText = ""
+                        askNote = true   // نطلب منه يكتب السبب
+                    } else {
+                        Task { await community.report(id, group: group, reason: r) }
+                    }
                 }
             }
             Button(L("إلغاء"), role: .cancel) {}
+        }
+        .alert(L("وش السبب؟"), isPresented: $askNote) {
+            TextField(L("اكتب سبب البلاغ…"), text: $noteText)
+            Button(L("إرسال")) {
+                Task { await community.report(id, group: group, reason: .other, note: noteText) }
+            }
+            Button(L("إلغاء"), role: .cancel) {}
+        } message: {
+            Text(L("اكتب تفاصيل المشكلة ويوصل البلاغ للإدارة."))
         }
         .confirmationDialog(L("تحظر «%1$@»؟", "\(name)"), isPresented: $askBlock, titleVisibility: .visible) {
             Button(L("حظر"), role: .destructive) {
