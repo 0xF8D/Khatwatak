@@ -135,7 +135,7 @@ struct AdminView: View {
         return f
     }()
 
-    var body: some View {
+    private var shell: some View {
         NavigationStack {
             ZStack {
                 AppBackground()
@@ -211,6 +211,10 @@ struct AdminView: View {
         } message: { u in
             Text("رقم «\(u.name)» في شارة أول ١٠٠")
         }
+    }
+
+    var body: some View {
+        shell
         .alert("غيّر الاسم", isPresented: Binding(get: { renameTarget != nil }, set: { if !$0 { renameTarget = nil } }),
                presenting: renameTarget) { u in
             TextField("الاسم الجديد", text: $renameInput)
