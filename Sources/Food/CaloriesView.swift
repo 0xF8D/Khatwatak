@@ -158,13 +158,35 @@ struct TodayFoodSection: View {
                     .buttonStyle(.plain)
                 }
             }
+            // السعرات — مستطيل عريض فوق
+            calorieTile(Fmt.num(m.kcal))
+            // تحتها ٣ مستطيلات
             HStack(spacing: 8) {
-                macroTile(L("سعرة"), Fmt.num(m.kcal), Palette.orange, "flame.fill")
                 macroTile(L("بروتين"), Fmt.num(m.p), Palette.cyan, "bolt.fill")
                 macroTile(L("كارب"), Fmt.num(m.c), Palette.violet, "leaf.fill")
                 macroTile(L("دهون"), Fmt.num(m.f), Palette.gold, "drop.fill")
             }
         }
+    }
+
+    private func calorieTile(_ value: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "flame.fill")
+                .font(.system(size: 20, weight: .bold))
+                .foregroundStyle(Palette.orange)
+            Text(L("سعرة"))
+                .font(.system(size: 14, weight: .semibold, design: .rounded))
+                .foregroundStyle(Palette.text2)
+            Spacer()
+            Text(value)
+                .font(.system(size: 26, weight: .heavy, design: .rounded))
+                .foregroundStyle(.white)
+                .lineLimit(1).minimumScaleFactor(0.6)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
+        .glassCard(radius: 16, tint: Palette.orange)
     }
 
     private func macroTile(_ label: String, _ value: String, _ color: Color, _ icon: String) -> some View {
