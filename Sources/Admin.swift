@@ -376,9 +376,6 @@ struct AdminView: View {
             } else {
                 notice("شغّل ملف supabase/v9.sql عشان تطلع «أرباحي»")
             }
-            if let e = extras {
-                PlusAdminCard(extras: e, act: act)
-            }
             PreviewFreeCard()
             if let m = more {
                 NotifyPurchasesAdminCard(more: m, act: act)

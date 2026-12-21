@@ -117,10 +117,8 @@ struct TodayFoodSection: View {
                 .glassCard()
             }
 
-            // ماكروز: ٤ مربعات — اليوم كامل، أو المحدّد
-            if !entries.isEmpty {
-                macroTiles(m: m)
-            }
+            // ماكروز: ثابتة دايم — ٠ لو ما فيه تسجيل، أو مجموع اليوم/المحدّد
+            macroTiles(m: m)
 
             // سجل اليوم
             dayLog(entries: entries)

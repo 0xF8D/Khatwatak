@@ -650,6 +650,9 @@ struct QuickAddSheet: View {
     @Environment(\.dismiss) var dismiss
     @State var name = ""
     @State var kcalText = ""
+    @State var proteinText = ""
+    @State var carbsText = ""
+    @State var fatText = ""
 
     var body: some View {
         NavigationStack {
@@ -659,9 +662,24 @@ struct QuickAddSheet: View {
                     InputField(title: L("وش أكلت؟ (اختياري)"), text: $name, placeholder: L("مثلا: سناك"))
                     InputField(title: L("السعرات"), text: $kcalText, placeholder: "250",
                                keyboard: .numberPad, suffix: L("سعرة"))
+                    // الماكروز اختيارية — لو تركتها فاضية تنحسب ٠
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(L("الماكروز (اختياري)"))
+                            .font(.system(size: 12, weight: .bold, design: .rounded))
+                            .foregroundStyle(Palette.text2)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                        HStack(spacing: 8) {
+                            InputField(title: L("بروتين"), text: $proteinText, placeholder: "0", keyboard: .numberPad, suffix: L("جم"))
+                            InputField(title: L("كارب"), text: $carbsText, placeholder: "0", keyboard: .numberPad, suffix: L("جم"))
+                            InputField(title: L("دهون"), text: $fatText, placeholder: "0", keyboard: .numberPad, suffix: L("جم"))
+                        }
+                    }
                     Button(L("سجل")) {
                         guard let k = Num.parse(kcalText), k > 0 else { return }
-                        food.addLog(name: name.trimmingCharacters(in: .whitespaces), kcal: k)
+                        food.addLog(name: name.trimmingCharacters(in: .whitespaces), kcal: k,
+                                    protein: Num.parse(proteinText),
+                                    carbs: Num.parse(carbsText),
+                                    fat: Num.parse(fatText))
                         Haptics.tap()
                         dismiss()
                     }
