@@ -122,12 +122,13 @@ struct TodayFoodSection: View {
                 macroTiles(m: m)
             }
 
+            // سجل اليوم
+            dayLog(entries: entries)
+
             // أكلت من طبخاتي — تنفتح داخل البطاقة
             if !food.recipes.isEmpty {
                 recipesSection
             }
-
-            dayLog(entries: entries)
 
             // سعرات مو مسجلة (يدوي) — آخر شي
             Button {
@@ -218,8 +219,12 @@ struct TodayFoodSection: View {
             }
             .buttonStyle(.plain)
 
-            // القائمة: صفوف أنيقة داخل نفس البطاقة
+            // القائمة: صفوف متناسقة داخل نفس البطاقة
             if showRecipes {
+                Rectangle()
+                    .fill(Color.white.opacity(0.07))
+                    .frame(height: 1)
+                    .padding(.horizontal, 14)
                 VStack(spacing: 8) {
                     ForEach(food.recipes) { r in
                         Button {
@@ -227,29 +232,40 @@ struct TodayFoodSection: View {
                             food.logMeal(r)
                             withAnimation(.easeInOut(duration: 0.25)) { showRecipes = false }
                         } label: {
-                            HStack(spacing: 10) {
-                                Text(r.name)
-                                    .font(.system(size: 14, weight: .semibold, design: .rounded))
-                                    .foregroundStyle(.white)
-                                    .lineLimit(1)
+                            HStack(spacing: 11) {
+                                ZStack {
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .fill(Palette.orange.opacity(0.15))
+                                    Image(systemName: "fork.knife")
+                                        .font(.system(size: 14, weight: .bold))
+                                        .foregroundStyle(Palette.orange)
+                                }
+                                .frame(width: 36, height: 36)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(r.name)
+                                        .font(.system(size: 14.5, weight: .bold, design: .rounded))
+                                        .foregroundStyle(.white)
+                                        .lineLimit(1)
+                                    Text(L("%1$@ سعرة", "\(Fmt.num(food.perMeal(r)))"))
+                                        .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                                        .foregroundStyle(Palette.orange)
+                                }
                                 Spacer(minLength: 6)
-                                Text(L("%1$@ سعرة", "\(Fmt.num(food.perMeal(r)))"))
-                                    .font(.system(size: 13, weight: .bold, design: .rounded))
-                                    .foregroundStyle(Palette.orange)
                                 Image(systemName: "plus.circle.fill")
-                                    .font(.system(size: 18))
+                                    .font(.system(size: 22))
                                     .foregroundStyle(Palette.orange)
                             }
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 11)
+                            .padding(10)
                             .frame(maxWidth: .infinity)
-                            .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 11))
+                            .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Color.white.opacity(0.05), lineWidth: 1))
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                     }
                 }
                 .padding(.horizontal, 12)
+                .padding(.top, 10)
                 .padding(.bottom, 12)
             }
         }
