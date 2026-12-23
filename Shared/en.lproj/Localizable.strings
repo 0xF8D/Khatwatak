@@ -906,3 +906,24 @@
 "يبدأ الاشتراك تلقائياً بعد التجربة حسب خطتك. تقدر تلغي أي وقت من الإعدادات." = "After the trial, the subscription starts automatically based on your plan. You can cancel anytime in Settings.";
 "٣ أيام مجاناً، بعدها %1$@ كل سنة، يتجدد تلقائياً. تقدر تلغي أي وقت من الإعدادات." = "3 days free, then %1$@ per year, auto-renewing. You can cancel anytime in Settings.";
 "%1$@ كل سنة، يتجدد تلقائياً. تقدر تلغي أي وقت من الإعدادات." = "%1$@ per year, auto-renewing. You can cancel anytime in Settings.";
+
+/* 6.6 — نصوص السعرات والعرض الذكي والرتبة (ترجمات ناقصة) */
+"ماكروز اليوم" = "Today's macros";
+"اضغط أكلة تشوف الماكروز حقها" = "Tap a meal to see its macros";
+"اختر طبخة وتنضاف للسجل" = "Pick a recipe to add to your log";
+"سعرات مو مسجلة" = "Unlogged calories";
+"الماكروز (اختياري)" = "Macros (optional)";
+"المحدّد · %1$@" = "Selected · %1$@";
+"ألغِ التحديد" = "Clear";
+"ما سجلت شي اليوم." = "Nothing logged today.";
+"الماسي" = "Diamond";
+"شغّل التايمر وشوف تفاصيل خطواتك" = "Start the timer and see your step details";
+"«%1$@» من خطوتك بلس 👑" = "«%1$@» is a Khatwatak Plus feature 👑";
+"التقويم الكامل" = "Full calendar";
+"تجميد السلسلة" = "Streak freezes";
+"مب الحين" = "Not now";
+"قروبات وتحديات مع أخوياك" = "Groups and challenges with your friends";
+"كل أرقامك القديمة بالتقويم" = "All your past stats in the calendar";
+"ثيمات وهالة ذهبية في الصدارة" = "Themes and a gold glow on the leaderboard";
+"تختار أي يوم أو أسبوع أو شهر أو سنة من أرقامك القديمة" = "Pick any day, week, month, or year from your history";
+"سجّل أكلك وطبخاتك واحسب احتياجك اليومي" = "Log your food and recipes and calculate your daily needs";
