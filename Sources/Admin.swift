@@ -97,6 +97,7 @@ struct AdminView: View {
     @State private var stats: AdminStats?
     @State private var extras: AdminExtras?
     @State private var more: AdminMore?
+    @State private var trials: AdminTrials?
     @State private var pioneerTarget: AdminStats.User?
     @State private var pioneerInput = ""
     @State private var renameTarget: AdminStats.User?
@@ -291,6 +292,9 @@ struct AdminView: View {
             if let m = try? await friends.adminCall("darbak_admin_more") {
                 more = try? JSONDecoder().decode(AdminMore.self, from: m)
             }
+            if let t = try? await friends.adminCall("darbak_admin_trials") {
+                trials = try? JSONDecoder().decode(AdminTrials.self, from: t)
+            }
             if let o = try? await friends.adminCall("darbak_admin_is_owner") {
                 owner = String(decoding: o, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines) == "true"
             }
@@ -375,6 +379,9 @@ struct AdminView: View {
                 EarningsAdminView(more: m, act: act)
             } else {
                 notice("شغّل ملف supabase/v9.sql عشان تطلع «أرباحي»")
+            }
+            if let t = trials {
+                TrialsAdminCard(trials: t)
             }
             PreviewFreeCard()
             if let m = more {

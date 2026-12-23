@@ -694,3 +694,105 @@ struct PlusStrictAdminCard: View {
         }
     }
 }
+
+// MARK: - التجارب المجانية (مؤشّر الاهتمام)
+
+struct AdminTrials: Decodable {
+    struct Row: Decodable, Identifiable {
+        let name: String
+        let emoji: String
+        let at: Double
+        let status: String   // active / converted / expired
+        var id: String { "\(at)-\(name)" }
+    }
+    let total: Int
+    let active: Int
+    let converted: Int
+    let expired: Int
+    let list: [Row]
+}
+
+struct TrialsAdminCard: View {
+    let trials: AdminTrials
+
+    private static let relative: RelativeDateTimeFormatter = {
+        let f = RelativeDateTimeFormatter()
+        f.locale = Locale(identifier: "ar_SA")
+        f.unitsStyle = .short
+        return f
+    }()
+
+    private func style(_ s: String) -> (String, Color) {
+        switch s {
+        case "converted": return (L("تحوّل مشترك ✓"), Palette.green)
+        case "active":    return (L("يجرّب الحين"), Palette.cyan)
+        default:          return (L("ما كمّل"), Palette.text3)
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label(L("التجارب المجانية"), systemImage: "gift.fill")
+                .font(.system(size: 16, weight: .bold, design: .rounded))
+                .foregroundStyle(.white)
+
+            HStack(spacing: 8) {
+                tile(L("بدأوا"), trials.total, Palette.gold)
+                tile(L("يجرّبون"), trials.active, Palette.cyan)
+                tile(L("تحوّلوا"), trials.converted, Palette.green)
+            }
+            if trials.total > 0 {
+                let rate = Int((Double(trials.converted) / Double(trials.total) * 100).rounded())
+                Text(L("نسبة التحويل: %1$@٪ · ما كمّل: %2$@", "\(Fmt.num(rate))", "\(Fmt.num(trials.expired))"))
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Palette.text2)
+            }
+
+            if trials.list.isEmpty {
+                Text(L("ما فيه تجارب للحين."))
+                    .font(.system(size: 13, design: .rounded))
+                    .foregroundStyle(Palette.text3)
+            } else {
+                ForEach(trials.list) { r in
+                    let st = style(r.status)
+                    HStack(spacing: 10) {
+                        Text(r.emoji).font(.system(size: 22))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(r.name)
+                                .font(.system(size: 14, weight: .bold, design: .rounded))
+                                .foregroundStyle(.white).lineLimit(1)
+                            Text(Self.relative.localizedString(for: Date(timeIntervalSince1970: r.at), relativeTo: Date()))
+                                .font(.system(size: 10, design: .rounded))
+                                .foregroundStyle(Palette.text3)
+                        }
+                        Spacer(minLength: 4)
+                        Text(st.0)
+                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .foregroundStyle(st.1)
+                            .padding(.horizontal, 9).padding(.vertical, 5)
+                            .background(st.1.opacity(0.14), in: Capsule())
+                    }
+                    .padding(10)
+                    .glassCard(radius: 14)
+                }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassCard(tint: Palette.gold)
+    }
+
+    private func tile(_ label: String, _ value: Int, _ color: Color) -> some View {
+        VStack(spacing: 3) {
+            Text(Fmt.num(value))
+                .font(.system(size: 22, weight: .heavy, design: .rounded))
+                .foregroundStyle(color)
+            Text(label)
+                .font(.system(size: 11, weight: .medium, design: .rounded))
+                .foregroundStyle(Palette.text2)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 10)
+        .glassCard(radius: 12, tint: color)
+    }
+}
