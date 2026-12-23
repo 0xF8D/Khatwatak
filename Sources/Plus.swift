@@ -387,7 +387,7 @@ struct PlusView: View {
                 if plus.busy {
                     ProgressView().tint(Color(hex: 0x3A2600))
                 } else {
-                    Label(plus.trialEligible ? L("ابدأ ٣ أيام مجاناً") : L("اشترك · %1$@", plus.priceText(plan)), systemImage: "crown.fill")
+                    Label(plus.trialEligible ? L("ابدأ ٧ أيام مجاناً") : L("اشترك · %1$@", plus.priceText(plan)), systemImage: "crown.fill")
                 }
             }
             .buttonStyle(NeonButtonStyle(colors: [Palette.goldLight, Palette.goldDeep]))
@@ -438,7 +438,7 @@ struct PlusView: View {
                                 .background(Palette.gold, in: Capsule())
                         }
                     }
-                    Text(plus.trialEligible ? L("٣ أيام مجاناً، ثم %1$@", per) : per)
+                    Text(plus.trialEligible ? L("٧ أيام مجاناً، ثم %1$@", per) : per)
                         .font(.system(size: 12, weight: .semibold, design: .rounded))
                         .foregroundStyle(Palette.text2)
                 }

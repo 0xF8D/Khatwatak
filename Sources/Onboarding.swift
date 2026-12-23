@@ -550,14 +550,14 @@ struct OnboardingView: View {
                     }
                 } label: {
                     if plus.busy { ProgressView().tint(Color(hex: 0x3A2600)) }
-                    else { Label(plus.trialEligible ? L("ابدأ ٣ أيام مجاناً") : L("اشترك · %1$@", plus.priceText), systemImage: "crown.fill") }
+                    else { Label(plus.trialEligible ? L("ابدأ ٧ أيام مجاناً") : L("اشترك · %1$@", plus.priceText), systemImage: "crown.fill") }
                 }
                 .buttonStyle(NeonButtonStyle(colors: [Palette.goldLight, Palette.goldDeep]))
                 .disabled(plus.busy)
                 .padding(.horizontal, 24)
 
                 Text(plus.trialEligible
-                     ? L("٣ أيام مجاناً، بعدها %1$@ كل سنة، يتجدد تلقائياً. تقدر تلغي أي وقت من الإعدادات.", plus.priceText)
+                     ? L("٧ أيام مجاناً، بعدها %1$@ كل سنة، يتجدد تلقائياً. تقدر تلغي أي وقت من الإعدادات.", plus.priceText)
                      : L("%1$@ كل سنة، يتجدد تلقائياً. تقدر تلغي أي وقت من الإعدادات.", plus.priceText))
                     .font(.system(size: 11, weight: .medium, design: .rounded))
                     .foregroundStyle(Palette.text3)

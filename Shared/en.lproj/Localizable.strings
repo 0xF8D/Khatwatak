@@ -948,3 +948,8 @@
 "عشان يطلع كل سجلك ومستواك ودروعك القديمة:\n١. افتح تطبيق «صحتي».\n٢. اضغط على صورتك فوق.\n٣. اضغط على «التطبيقات».\n٤. اضغط على «خطوتك».\n٥. شغّل «الكل» (اسمح بكل البيانات)." = "To show all your history, level, and old badges:\n1. Open the Health app.\n2. Tap your photo at the top.\n3. Tap \"Apps\".\n4. Tap \"Khatwatak\".\n5. Turn on \"All\" (allow all data).";
 "تعداك ⁨%@⁩ اليوم 🏃" = "⁨%@⁩ passed you today 🏃";
 "تعداك ⁨%@⁩ في التحدي ⚡" = "⁨%@⁩ passed you in the challenge ⚡";
+
+/* التجربة المجانية ٧ أيام */
+"ابدأ ٧ أيام مجاناً" = "Start 7 days free";
+"٧ أيام مجاناً، ثم %1$@" = "7 days free, then %1$@";
+"٧ أيام مجاناً، بعدها %1$@ كل سنة، يتجدد تلقائياً. تقدر تلغي أي وقت من الإعدادات." = "7 days free, then %1$@ per year, auto-renewing. You can cancel anytime in Settings.";

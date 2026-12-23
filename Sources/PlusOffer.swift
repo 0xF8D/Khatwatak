@@ -90,7 +90,7 @@ struct PlusOffer: View {
 
                 VStack(spacing: 10) {
                     Button { showFull = true } label: {
-                        Label(plus.trialEligible ? L("ابدأ ٣ أيام مجاناً") : L("اشترك في بلس"),
+                        Label(plus.trialEligible ? L("ابدأ ٧ أيام مجاناً") : L("اشترك في بلس"),
                               systemImage: "crown.fill")
                     }
                     .buttonStyle(NeonButtonStyle(colors: [Palette.gold, Palette.orange]))
