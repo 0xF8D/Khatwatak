@@ -113,6 +113,26 @@ struct EarningsAdminView: View {
     }
     private var regularPrice: Double { price(PlusStore.regularID, m.regular) }
     private var offerPrice: Double { price(PlusStore.offerID, m.offer) }
+    private var yearPrice: Double { price(PlusStore.yearID, m.regular) }   // سنة ٢٩.٩٩
+    private var sixPrice: Double  { price(PlusStore.subID, m.offer) }      // ٦ شهور ١٩.٩٩
+
+    /// سعر الباقة حسب معرّف المنتج (اشتراك جديد أو لايف تايم قديم)
+    private func planPrice(_ id: String) -> Double {
+        switch id {
+        case PlusStore.yearID:  return yearPrice
+        case PlusStore.subID:   return sixPrice
+        case PlusStore.offerID: return offerPrice
+        default:                return regularPrice
+        }
+    }
+    /// اسم الباقة ولونها
+    private func planLabel(_ id: String) -> (String, Color) {
+        switch id {
+        case PlusStore.yearID: return (L("سنة"), Palette.gold)
+        case PlusStore.subID:  return (L("٦ شهور"), Palette.cyan)
+        default:               return (L("للأبد"), Palette.violet)   // لايف تايم قديم
+        }
+    }
 
     /// الصافي من عملية وحدة: نشيل الضريبة من السعر، وبعدها عمولة أبل
     private func net(_ price: Double) -> Double {
@@ -136,12 +156,13 @@ struct EarningsAdminView: View {
         // مشتريات التجربة (TestFlight) ما تنحسب أبد
         let real = more.purchases.filter { !($0.sandbox ?? false) }
         let list = real.filter { inPeriod($0.day) }
-        let reg = list.filter { $0.product == PlusStore.regularID }.count
-        let off = list.filter { $0.product == PlusStore.offerID }.count
-        let gross = Double(reg) * regularPrice + Double(off) * offerPrice
-        let netTotal = Double(reg) * net(regularPrice) + Double(off) * net(offerPrice)
+        let yearN = list.filter { $0.product == PlusStore.yearID }.count
+        let sixN  = list.filter { $0.product == PlusStore.subID }.count
+        let lifeN = list.filter { PlusStore.legacyIDs.contains($0.product) }.count
+        let gross = list.reduce(0.0) { $0 + planPrice($1.product) }
+        let netTotal = list.reduce(0.0) { $0 + net(planPrice($1.product)) }
         let byDay = Dictionary(grouping: real, by: \.day)
-            .mapValues { ps in ps.reduce(0.0) { $0 + net($1.product == PlusStore.regularID ? regularPrice : offerPrice) } }
+            .mapValues { ps in ps.reduce(0.0) { $0 + net(planPrice($1.product)) } }
         let best = byDay.max { $0.value < $1.value }
 
         VStack(alignment: .leading, spacing: 14) {
@@ -170,8 +191,11 @@ struct EarningsAdminView: View {
             .glassCard(tint: Palette.green)
 
             HStack(spacing: 12) {
-                countTile("العادي", reg, sar(regularPrice), Palette.gold)
-                countTile("العرض", off, sar(offerPrice), Palette.pink)
+                countTile("سنة", yearN, sar(yearPrice), Palette.gold)
+                countTile("٦ شهور", sixN, sar(sixPrice), Palette.cyan)
+            }
+            if lifeN > 0 {
+                countTile("للأبد (قدامى)", lifeN, "لايف تايم", Palette.violet)
             }
 
             if let best {
@@ -218,7 +242,7 @@ struct EarningsAdminView: View {
     }
 
     private func subRow(_ p: AdminMore.Purchase) -> some View {
-        let isOffer = p.product == PlusStore.offerID
+        let plan = planLabel(p.product)
         let sb = p.sandbox ?? false
         return HStack(spacing: 10) {
             Text(p.emoji ?? "🦁").font(.system(size: 20))
@@ -239,11 +263,11 @@ struct EarningsAdminView: View {
                     .padding(.horizontal, 7).padding(.vertical, 3)
                     .background(Palette.text3.opacity(0.18), in: Capsule())
             }
-            Text(isOffer ? "العرض" : "العادي")
+            Text(plan.0)
                 .font(.system(size: 11, weight: .bold, design: .rounded))
-                .foregroundStyle(isOffer ? Palette.pink : Palette.gold)
+                .foregroundStyle(plan.1)
                 .padding(.horizontal, 9).padding(.vertical, 4)
-                .background((isOffer ? Palette.pink : Palette.gold).opacity(0.16), in: Capsule())
+                .background(plan.1.opacity(0.16), in: Capsule())
         }
         .padding(.vertical, 2)
     }
