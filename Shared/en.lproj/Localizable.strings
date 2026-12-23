@@ -939,3 +939,12 @@
 "ماشي الحين…" = "Walking now…";
 "أو اكتب رقم الباركود يدويًا" = "Or type the barcode number manually";
 "ابحث عن الرقم" = "Search the number";
+
+/* 6.6 — تكملة الترجمة: الرئيسية، الإعدادات (ربط صحتي)، تعداك، سعر احتياطي */
+"جاري قراءة خطواتك من «صحتي»… ثانية وتطلع لك 👟" = "Reading your steps from Health… one sec 👟";
+"١٩٫٩٩ ر.س" = "SAR 19.99";
+"اربط سجلك الكامل من الصحة" = "Import your full history from Health";
+"بعدها ارجع للتطبيق وبتطلع كل أيامك." = "Then come back to the app and all your days will show up.";
+"عشان يطلع كل سجلك ومستواك ودروعك القديمة:\n١. افتح تطبيق «صحتي».\n٢. اضغط على صورتك فوق.\n٣. اضغط على «التطبيقات».\n٤. اضغط على «خطوتك».\n٥. شغّل «الكل» (اسمح بكل البيانات)." = "To show all your history, level, and old badges:\n1. Open the Health app.\n2. Tap your photo at the top.\n3. Tap \"Apps\".\n4. Tap \"Khatwatak\".\n5. Turn on \"All\" (allow all data).";
+"تعداك ⁨%@⁩ اليوم 🏃" = "⁨%@⁩ passed you today 🏃";
+"تعداك ⁨%@⁩ في التحدي ⚡" = "⁨%@⁩ passed you in the challenge ⚡";
