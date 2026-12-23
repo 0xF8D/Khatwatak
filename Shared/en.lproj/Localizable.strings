@@ -927,3 +927,15 @@
 "ثيمات وهالة ذهبية في الصدارة" = "Themes and a gold glow on the leaderboard";
 "تختار أي يوم أو أسبوع أو شهر أو سنة من أرقامك القديمة" = "Pick any day, week, month, or year from your history";
 "سجّل أكلك وطبخاتك واحسب احتياجك اليومي" = "Log your food and recipes and calculate your daily needs";
+
+/* 6.6 — شاشة جلسة المشي + باركود (ترجمات ناقصة) */
+"جلسة مشي" = "Walk session";
+"ابدأ" = "Start";
+"إيقاف" = "Stop";
+"ابدأ من جديد" = "Start over";
+"جاهز تبدأ؟" = "Ready to start?";
+"خلّصت 👏 هذي حصيلة مشيتك" = "Done 👏 here's your walk summary";
+"ما سجّلنا خطوات — جرّب وأنت تمشي" = "No steps recorded — try while walking";
+"ماشي الحين…" = "Walking now…";
+"أو اكتب رقم الباركود يدويًا" = "Or type the barcode number manually";
+"ابحث عن الرقم" = "Search the number";
