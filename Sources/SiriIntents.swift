@@ -38,7 +38,11 @@ struct KhatwatakShortcuts: AppShortcutsProvider {
             "كم مشيت اليوم في \(.applicationName)",
             "كم خطوة مشيت في \(.applicationName)",
             "خطواتي في \(.applicationName)",
-            "How many steps today in \(.applicationName)"
+            "كم باقي على هدفي في \(.applicationName)",
+            "كم باقي لي على هدفي في \(.applicationName)",
+            "وش خطواتي في \(.applicationName)",
+            "How many steps today in \(.applicationName)",
+            "How far am I from my goal in \(.applicationName)"
         ])
         AppShortcut(intent: StreakIntent(), phrases: [
             "كم سلسلتي في \(.applicationName)",

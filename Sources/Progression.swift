@@ -36,7 +36,7 @@ struct Rank: Identifiable {
         Rank(title: L("ذهبي"), colors: [Color(hex: 0xFFE14D), Color(hex: 0xE0A800)], from: 25, to: 44, gem: .gold),
         Rank(title: L("ياقوتي"), colors: [Color(hex: 0xFF5C77), Color(hex: 0x9C0C24)], from: 45, to: 64, gem: .ruby),
         Rank(title: L("ملكي"), colors: [Color(hex: 0xC48CFF), Color(hex: 0x5F1FB8)], from: 65, to: 84, gem: .royal),
-        Rank(title: L("ماسي"), colors: [Color(hex: 0xE9FCFF), Color(hex: 0x4FB6E8)], from: 85, to: LevelInfo.maxLevel, gem: .diamond),
+        Rank(title: L("الماسي"), colors: [Color(hex: 0xE9FCFF), Color(hex: 0x4FB6E8)], from: 85, to: LevelInfo.maxLevel, gem: .diamond),
         // أعلى رتبة — بلا نهاية (١٠١ وطالع)
         Rank(title: L("أسطوري"), colors: [Color(hex: 0xFFD66B), Color(hex: 0xB24BFF)], from: LevelInfo.maxLevel + 1, to: Int.max, gem: .legendary)
     ]

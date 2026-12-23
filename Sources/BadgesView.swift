@@ -40,15 +40,11 @@ struct BadgesView: View {
                     ChallengesCard(title: L("تحديات الشهر"), challenges: health.progress.month,
                                    ends: health.progress.monthEnd, tint: Palette.violet)
 
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(L("الدروع"))
-                            .font(.system(size: 22, weight: .heavy, design: .rounded))
-                            .foregroundStyle(.white)
-                        Text(L("كل يوم توصل فيه الرقم ينحسب لك درع (+٢٥ XP)"))
-                            .font(.system(size: 13, design: .rounded))
-                            .foregroundStyle(Palette.text2)
-                    }
-                    .padding(.top, 8)
+                    Text(L("الدروع"))
+                        .font(.system(size: 22, weight: .heavy, design: .rounded))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 8)
 
                     LazyVGrid(columns: columns, spacing: 14) {
                         ForEach(BadgeTier.all) { tier in

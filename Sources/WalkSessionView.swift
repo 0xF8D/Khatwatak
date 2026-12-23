@@ -26,7 +26,7 @@ struct WalkSessionCard: View {
                     Text(L("جلسة مشي"))
                         .font(.system(size: 16, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
-                    Text(L("شغّل التايمر وشوف كم خطوة ومسافة وسعرات مشيتها"))
+                    Text(L("شغّل التايمر وشوف تفاصيل خطواتك"))
                         .font(.system(size: 12, weight: .medium, design: .rounded))
                         .foregroundStyle(Palette.text2)
                         .multilineTextAlignment(.leading)

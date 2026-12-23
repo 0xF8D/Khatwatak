@@ -69,7 +69,10 @@ struct StatsView: View {
                 .padding(.bottom, 30)
             }
         }
-        .sheet(isPresented: $showPlus) { PlusView().appEnvironment() }
+        .sheet(isPresented: $showPlus) {
+            PlusOffer(feature: L("التقويم الكامل"), icon: "calendar",
+                      perk: L("تختار أي يوم أو أسبوع أو شهر أو سنة من أرقامك القديمة")).appEnvironment()
+        }
         .sheet(item: $detail) { d in
             DayDetailView(day: d)
                 .appEnvironment()

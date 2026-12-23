@@ -66,7 +66,10 @@ struct CaloriesView: View {
                 }
             }
         }
-        .sheet(isPresented: $showPlus) { PlusView().appEnvironment() }
+        .sheet(isPresented: $showPlus) {
+            PlusOffer(feature: L("حاسبة السعرات"), icon: "fork.knife",
+                      perk: L("سجّل أكلك وطبخاتك واحسب احتياجك اليومي")).appEnvironment()
+        }
         .sheet(item: $editingIngredient) { ing in
             IngredientEditor(ingredient: ing)
                 .appEnvironment()

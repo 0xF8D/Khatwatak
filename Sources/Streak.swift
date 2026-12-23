@@ -386,7 +386,10 @@ struct StreakSheet: View {
                 .screenWidth()
             }
         }
-        .sheet(isPresented: $showPlus) { PlusView().appEnvironment() }
+        .sheet(isPresented: $showPlus) {
+            PlusOffer(feature: L("تجميد السلسلة"), icon: "snowflake",
+                      perk: L("تجميدين كل جمعة، ولين ٨ تجميدات تحمي سلسلتك")).appEnvironment()
+        }
         .sheet(isPresented: $showShare) {
             StreakShareSheet(days: streak.current)
                 .appEnvironment()
