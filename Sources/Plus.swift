@@ -387,12 +387,19 @@ struct PlusView: View {
                 if plus.busy {
                     ProgressView().tint(Color(hex: 0x3A2600))
                 } else {
-                    Label(plus.trialEligible ? L("ابدأ ٧ أيام مجاناً") : L("اشترك · %1$@", plus.priceText(plan)), systemImage: "crown.fill")
+                    Label(L("اشترك · %1$@", plus.priceText(plan)), systemImage: "crown.fill")
                 }
             }
             .buttonStyle(NeonButtonStyle(colors: [Palette.goldLight, Palette.goldDeep]))
             .disabled(plus.busy)
             .padding(.top, 4)
+
+            if plus.trialEligible {
+                Text(L("يشمل ٧ أيام تجربة مجانية — تقدر تلغي قبل التجديد"))
+                    .font(.system(size: 11, weight: .medium, design: .rounded))
+                    .foregroundStyle(Palette.text3)
+                    .multilineTextAlignment(.center)
+            }
 
             Text(L("الاشتراك يتجدد تلقائياً (%1$@) ما لم تلغِه قبل ٢٤ ساعة من نهاية الفترة. الدفع يُخصم من حساب آبل، وتقدر تدير الاشتراك أو تلغيه من إعدادات آبل.",
                    "\(plus.priceText(plan)) \(plan == PlusStore.yearID ? L("كل سنة") : L("كل ٦ أشهر"))"))
@@ -438,13 +445,13 @@ struct PlusView: View {
                                 .background(Palette.gold, in: Capsule())
                         }
                     }
-                    Text(plus.trialEligible ? L("٧ أيام مجاناً، ثم %1$@", per) : per)
-                        .font(.system(size: 12, weight: .semibold, design: .rounded))
-                        .foregroundStyle(Palette.text2)
+                    Text(plus.trialEligible ? L("%1$@ · مع ٧ أيام مجانية", per) : per)
+                        .font(.system(size: 11, weight: .medium, design: .rounded))
+                        .foregroundStyle(Palette.text3)
                 }
                 Spacer()
                 Text(plus.priceText(id))
-                    .font(.system(size: 18, weight: .heavy, design: .rounded))
+                    .font(.system(size: 22, weight: .heavy, design: .rounded))
                     .foregroundStyle(Palette.gold)
             }
             .padding(16)

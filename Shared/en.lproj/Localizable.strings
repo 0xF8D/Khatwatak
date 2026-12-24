@@ -953,3 +953,8 @@
 "ابدأ ٧ أيام مجاناً" = "Start 7 days free";
 "٧ أيام مجاناً، ثم %1$@" = "7 days free, then %1$@";
 "٧ أيام مجاناً، بعدها %1$@ كل سنة، يتجدد تلقائياً. تقدر تلغي أي وقت من الإعدادات." = "7 days free, then %1$@ per year, auto-renewing. You can cancel anytime in Settings.";
+
+/* 3.1.2(c): السعر أبرز من التجربة */
+"يشمل ٧ أيام تجربة مجانية — تقدر تلغي قبل التجديد" = "Includes a 7-day free trial — cancel before it renews";
+"%1$@ · مع ٧ أيام مجانية" = "%1$@ · with 7 days free";
+"%1$@ كل سنة، يشمل ٧ أيام مجانية. يتجدد تلقائياً، وتقدر تلغي أي وقت." = "%1$@ per year, includes 7 days free. Auto-renews; cancel anytime.";
