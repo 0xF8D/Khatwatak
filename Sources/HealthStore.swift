@@ -708,7 +708,10 @@ final class HealthStore: ObservableObject {
         checkProgress()
         notifyProgress()
         if hkAnswered || access == .unavailable {
-            StreakStore.shared.update(steps: m, goal: settings.goal, today: t)
+            // موثوقة = عندنا سجل صحة فعلي كامل، أو الصحة مطفية (نعتمد العدّاد + الأرشيف).
+            // غير كذا (القراءة ما رجعت بعد أو رجعت ناقصة) ما نصرف تجميد ولا ننقص السلسلة.
+            let trusted = (!hkSteps.isEmpty && !queryFailed) || access == .unavailable
+            StreakStore.shared.update(steps: m, goal: settings.goal, today: t, trusted: trusted)
         }
         pushWidget()
         WalkMode.shared.update(steps: todaySteps, goal: settings.goal, distanceKm: todayDistanceKm)

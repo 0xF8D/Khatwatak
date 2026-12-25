@@ -92,17 +92,20 @@ final class StreakStore: ObservableObject {
     }
 
     /// يحسب السلسلة. يستدعى بعد ما ينقرا سجل الصحة كامل (عشان ما نصرف تجميد على أرقام ناقصة)
-    func update(steps: [Date: Int], goal: Int, today: Date) {
+    /// trusted: صح لما تكون قراءة الصحة كاملة وموثوقة (مو ناقصة لحظة الإقلاع)
+    func update(steps: [Date: Int], goal: Int, today: Date, trusted: Bool = true) {
         let cal = AppCalendar.local
         guard let yesterday = cal.date(byAdding: .day, value: -1, to: today) else { return }
         let floor = Self.installDay   // أرضية يوم التحميل: ما نعدّ ولا نصرف تجميد قبلها
 
         grantFridays(today: today)
 
-        // الأيام اللي خلصت من آخر مرة: نصرف تجميد لو فاتك يوم والسلسلة شغالة
+        // الأيام اللي خلصت من آخر مرة: نصرف تجميد لو فاتك يوم والسلسلة شغالة.
+        // نصرف ونتقدّم بس لو قراءة الصحة موثوقة (كاملة)، عشان ما نصرف تجميد على
+        // يوم بياناته ما وصلت بعد (يطلع كأنه مفوّت وهو أصلاً موصول).
         var frozenSet = frozen
         var left = freezes
-        if let doneKey = d.string(forKey: "streakProcessed"),
+        if trusted, let doneKey = d.string(forKey: "streakProcessed"),
            let done = Self.keyFormatter.date(from: doneKey).map({ cal.startOfDay(for: $0) }),
            done < yesterday {
             var day = cal.date(byAdding: .day, value: 1, to: done) ?? yesterday
@@ -126,7 +129,7 @@ final class StreakStore: ObservableObject {
                 day = next
             }
         }
-        d.set(Self.key(yesterday), forKey: "streakProcessed")
+        if trusted { d.set(Self.key(yesterday), forKey: "streakProcessed") }
         if frozenSet != frozen {
             // نخلي آخر ٤٠٠ يوم بس
             let kept = frozenSet.sorted().suffix(400)
@@ -145,19 +148,29 @@ final class StreakStore: ObservableObject {
         }
         if (steps[today] ?? 0) >= Self.target { n += 1 }
 
-        real = n
-        StreakSnapshot(days: DemoMode.on ? DemoMode.streak : n, reachedToday: (steps[today] ?? 0) >= Self.target, day: today).save()
+        // قراءة الصحة تجي على دفعات لحظة الإقلاع، والناقص منها يقلّل السلسلة بالغلط.
+        // السلسلة الحقيقية ما تنقص لرقم بالنص: إما تكبر يوم بيوم، أو تنكسر فعلاً لصفر/واحد.
+        // فنقبل أي زيادة دايم (البيانات الناقصة تقلّل بس ما تزيد)، ونقبل الانكسار لصفر/واحد
+        // بس لو القراءة موثوقة، وأي نقص لرقم بين ٢ والحالي نتجاهله لأنه بيانات ناقصة.
+        let raw = n
+        let accepted: Int
+        if raw >= current { accepted = raw }
+        else if raw <= 1 && trusted { accepted = raw }
+        else { accepted = current }
+
+        real = accepted
+        StreakSnapshot(days: DemoMode.on ? DemoMode.streak : accepted, reachedToday: (steps[today] ?? 0) >= Self.target, day: today).save()
         if DemoMode.on {
             if current != DemoMode.streak { current = DemoMode.streak }
             sendIfNeeded()
             return
         }
-        if n != current {
+        if accepted != current {
             let old = current
-            current = n
-            d.set(n, forKey: "streakCurrent")
-            if n > old { checkMilestone(n) }
-            if n < old { d.set(0, forKey: "streakMilestone") }
+            current = accepted
+            d.set(accepted, forKey: "streakCurrent")
+            if accepted > old { checkMilestone(accepted) }
+            if accepted < old { d.set(0, forKey: "streakMilestone") }
         }
         sendIfNeeded()
     }
