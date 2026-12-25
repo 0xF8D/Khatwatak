@@ -639,7 +639,7 @@ struct GroupSettingsSheet: View {
         let owner = friends.isOwner(g)
         let manager = friends.canManage(g)
         return VStack(alignment: .leading, spacing: 4) {
-            Text(L("الأعضاء (%1$@ من %2$@)", "\(Fmt.num(g.members.count))", "\(Fmt.num(PlusStore.maxMembers))"))
+            Text(L("الأعضاء (%1$@)", "\(Fmt.num(g.members.count))"))
                 .font(.system(size: 15, weight: .bold, design: .rounded))
                 .foregroundStyle(.white)
                 .padding(.bottom, 6)

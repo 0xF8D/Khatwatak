@@ -1053,7 +1053,7 @@ struct GroupSheet: View {
                 Text(L("إنشاء القروبات لمشتركين خطوتك بلس"))
                     .font(.system(size: 16, weight: .bold, design: .rounded))
                     .foregroundStyle(.white)
-                Text(L("تنشئ لين ٣ قروبات، وكل قروب لين ٥٠ شخص، وتسوي تحديات. وأخوياك يدخلون مجاناً."))
+                Text(L("تنشئ قروبين، بدون حد لعدد الأعضاء، وتسوي تحديات. وأخوياك يدخلون مجاناً."))
                     .font(.system(size: 13, design: .rounded))
                     .foregroundStyle(Palette.text2)
                     .multilineTextAlignment(.center)

@@ -21,8 +21,7 @@ final class PlusStore: ObservableObject {
     static let ids: Set<String> = [subID, yearID, regularID, offerID]
     static let fallbackPrice6m = L("١٩٫٩٩ ر.س")
     static let fallbackPriceYear = L("٢٩٫٩٩ ر.س")
-    static let maxGroups = 3
-    static let maxMembers = 50
+    static let maxGroups = 2
 
     /// عنده اشتراك/شراء شغّال (يشمل أيام التجربة المجانية)
     @Published private(set) var entitled: Bool
@@ -279,7 +278,7 @@ struct PlusView: View {
 
                     VStack(spacing: 0) {
                         Group {
-                            feature("person.3.fill", L("أنشئ لين ٣ قروبات"), L("كل قروب لين ٥٠ شخص، ودخولهم مجاني"))
+                            feature("person.3.fill", L("أنشئ قروبين"), L("بدون حد لعدد الأعضاء، ودخولهم مجاني"))
                             feature("flag.checkered", L("تحديات على كيفك"), L("خطوات، طوابق، مسافة، أو أيام الهدف، وبالمدة اللي تبيها"))
                             feature("lock.shield.fill", L("قروب خاص"), L("محد يدخل إلا لما توافق عليه"))
                             feature("person.badge.key.fill", L("مشرفين"), L("تعطي أحد إشراف يقبل الطلبات معك"))

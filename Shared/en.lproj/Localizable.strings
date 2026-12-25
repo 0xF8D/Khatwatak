@@ -958,3 +958,14 @@
 "يشمل ٧ أيام تجربة مجانية — تقدر تلغي قبل التجديد" = "Includes a 7-day free trial — cancel before it renews";
 "%1$@ · مع ٧ أيام مجانية" = "%1$@ · with 7 days free";
 "%1$@ كل سنة، يشمل ٧ أيام مجانية. يتجدد تلقائياً، وتقدر تلغي أي وقت." = "%1$@ per year, includes 7 days free. Auto-renews; cancel anytime.";
+
+/* القروبات: بدون حد أعضاء + قروبين */
+"أنشئ قروبين" = "Create 2 groups";
+"بدون حد لعدد الأعضاء، ودخولهم مجاني" = "No member limit, and they join for free";
+"تنشئ قروبين، بدون حد لعدد الأعضاء، وتسوي تحديات. وأخوياك يدخلون مجاناً." = "Create 2 groups with no member limit, and set challenges. Your friends join for free.";
+"الأعضاء (%1$@)" = "Members (%1$@)";
+
+/* سجل الأبطال: العام / فئتي */
+"العام" = "Everyone";
+"فئتي" = "My tier";
+"ناس في نفس رتبتك — منافسة عادلة" = "People in your rank — a fair race";

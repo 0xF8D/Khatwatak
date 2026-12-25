@@ -37,6 +37,8 @@ struct ChampionsHistory: View {
 
     /// نفس فترة الصدارة فوق: اليوم ← أبطال الأيام، الأسبوع ← أبطال الأسابيع، الشهر ← أبطال الشهور
     var period: BoardPeriod
+    /// فئتي: أبطال ناس في نفس رتبتك بدل العامة
+    var tier: Bool = false
 
     @State private var data: Payload?
     @State private var failed = false
@@ -98,12 +100,12 @@ struct ChampionsHistory: View {
                 ProgressView().tint(.white).frame(maxWidth: .infinity).padding(.vertical, 20)
             }
         }
-        .task(id: community.reloadTick) { await load() }
+        .task(id: "\(tier ? "t" : "a")-\(community.reloadTick)") { await load() }
     }
 
     private func load() async {
         do {
-            let d = try await Cloud.call("darbak_champions", friends.auth())
+            let d = try await Cloud.call(tier ? "darbak_champions_tier" : "darbak_champions", friends.auth())
             let p = try JSONDecoder().decode(Payload.self, from: d)
             await MainActor.run { data = p; failed = false }
         } catch {

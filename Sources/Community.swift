@@ -102,6 +102,8 @@ final class CommunityStore: ObservableObject {
     @Published private(set) var pioneer: Int? = UserDefaults.standard.object(forKey: "pioneerNo") as? Int
     @Published private(set) var pioneerAt: Date? = (UserDefaults.standard.object(forKey: "pioneerAt") as? Double).map { Date(timeIntervalSince1970: $0) }
     @Published var cache: [BoardPeriod: Leaderboard] = [:]
+    /// صدارة «فئتي» (ناس في نفس رتبتك) — كاش منفصل عشان ما نلمس العام
+    @Published var tierCache: [BoardPeriod: Leaderboard] = [:]
     /// يزيد لما تسحب لتحت في صفحة الصدارة (عشان تتحدث)
     @Published var reloadTick = 0
     /// كود دعوة وصل من رابط وينتظر لين يصير عندك حساب
@@ -193,6 +195,17 @@ final class CommunityStore: ObservableObject {
         let b = try JSONDecoder().decode(Leaderboard.self, from: data)
         await MainActor.run {
             self.cache[period] = b
+            if let on = b.on { self.board = on }
+        }
+    }
+
+    /// صدارة «فئتي»: نفس الفترة بس محصورة بناس في رتبتك
+    func loadTier(_ period: BoardPeriod) async throws {
+        let f = FriendStore.shared
+        let data = try await Cloud.call("darbak_leaderboard_tier", f.auth().merging(["p_period": period.rawValue]) { _, n in n })
+        let b = try JSONDecoder().decode(Leaderboard.self, from: data)
+        await MainActor.run {
+            self.tierCache[period] = b
             if let on = b.on { self.board = on }
         }
     }
@@ -417,6 +430,8 @@ struct LeaderboardTab: View {
     var champions = false
     /// فترة واحدة تتحكم في الصدارة وأبطال اللي فات معاً (اليوم/الأسبوع/الشهر)
     @State private var period: BoardPeriod = .day
+    /// العام (كل الناس) ولا فئتي (نفس رتبتك) — في سجل الأبطال فقط
+    @State private var tierScope = false
 
     var body: some View {
         ZStack {
@@ -439,8 +454,20 @@ struct LeaderboardTab: View {
                     } else if !friends.hasName {
                         nameCard
                     } else {
-                        LeaderboardSection(period: $period)
-                        if champions { ChampionsHistory(period: period) }
+                        if champions {
+                            Picker("", selection: $tierScope) {
+                                Text(L("العام")).tag(false)
+                                Text(L("فئتي")).tag(true)
+                            }
+                            .pickerStyle(.segmented)
+                            if tierScope {
+                                Text(L("ناس في نفس رتبتك — منافسة عادلة"))
+                                    .font(.system(size: 12, design: .rounded))
+                                    .foregroundStyle(Palette.text3)
+                            }
+                        }
+                        LeaderboardSection(period: $period, tier: champions && tierScope)
+                        if champions { ChampionsHistory(period: period, tier: tierScope) }
                     }
                 }
                 .padding(.horizontal, 18)
@@ -505,9 +532,13 @@ struct LeaderboardSection: View {
     @ObservedObject private var community = CommunityStore.shared
     @ObservedObject private var plus = PlusStore.shared
     @Binding var period: BoardPeriod
+    /// فئتي: صدارة ناس في نفس رتبتك بدل العامة
+    var tier: Bool = false
     @State private var loading = false
     @State private var failed = false
     @State private var selected: BoardRow?
+
+    private var cached: Leaderboard? { tier ? community.tierCache[period] : community.cache[period] }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -522,7 +553,7 @@ struct LeaderboardSection: View {
             }
             .pickerStyle(.segmented)
 
-            if let b = community.cache[period] {
+            if let b = cached {
                 if let me = b.me {
                     myRank(me, total: b.total)
                 }
@@ -540,7 +571,7 @@ struct LeaderboardSection: View {
                     .glassCard(radius: 18, tint: Palette.orange)
             }
         }
-        .task(id: "\(period.rawValue)-\(community.reloadTick)") { await load() }
+        .task(id: "\(tier ? "t" : "a")-\(period.rawValue)-\(community.reloadTick)") { await load() }
         .sheet(item: $selected) { r in
             BoardPersonSheet(row: r)
                 .appEnvironment()
@@ -552,10 +583,10 @@ struct LeaderboardSection: View {
     func load() async {
         loading = true
         do {
-            try await community.load(period)
+            if tier { try await community.loadTier(period) } else { try await community.load(period) }
             failed = false
         } catch {
-            failed = community.cache[period] == nil
+            failed = cached == nil
         }
         loading = false
     }
